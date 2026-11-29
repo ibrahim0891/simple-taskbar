@@ -215,7 +215,7 @@ function calculateLayout(
     };
 }
 
-const GridAltTabCard = GObject.registerClass(
+const GridAltTabCard = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_GridAltTabCard'},
 class GridAltTabCard extends St.Button {
     constructor(window, tracker, width, previewHeight) {
         const title = window.get_title() || _('Untitled Window');
@@ -318,6 +318,7 @@ class GridAltTabCard extends St.Button {
 });
 
 const GridAltTabList = GObject.registerClass({
+    GTypeName: 'SimpleTaskbarDev_GridAltTabList',
     Signals: {
         'item-activated': {param_types: [GObject.TYPE_INT]},
         'item-entered': {param_types: [GObject.TYPE_INT]},
@@ -606,7 +607,7 @@ const GridAltTabList = GObject.registerClass({
     }
 });
 
-export const GridAltTabPopup = GObject.registerClass(
+export const GridAltTabPopup = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_GridAltTabPopup'},
 class GridAltTabPopup extends SwitcherPopup.SwitcherPopup {
     constructor(
         windows,

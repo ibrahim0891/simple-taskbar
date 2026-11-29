@@ -48,6 +48,7 @@ function isCancelled(error) {
 }
 
 export const LocationApp = GObject.registerClass({
+    GTypeName: 'SimpleTaskbarDev_LocationApp',
     Signals: {
         changed: {},
         'mount-changed': {},

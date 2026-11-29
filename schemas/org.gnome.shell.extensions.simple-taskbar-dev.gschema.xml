@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.simple-taskbar"
-          path="/org/gnome/shell/extensions/simple-taskbar/">
+  <schema id="org.gnome.shell.extensions.simple-taskbar-dev"
+          path="/org/gnome/shell/extensions/simple-taskbar-dev/">
     <key name="panel-height" type="i">
       <range min="30" max="175"/>
       <default>51</default>
@@ -717,6 +717,10 @@
       <default>true</default>
       <summary>Show the Windows 11 search bar next to the Start button</summary>
     </key>
+    <key name="windows-11-task-view-visible" type="b">
+      <default>true</default>
+      <summary>Show the Windows 11 Task View button next to the Search bar</summary>
+    </key>
     <key name="macos-dock-theme-enabled" type="b">
       <default>false</default>
       <summary>Use the separate macOS Dock mode</summary>
@@ -1117,7 +1121,7 @@
       <summary>Close a window when its preview is middle-clicked</summary>
     </key>
     <key name="grid-alt-tab-enabled" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Replace the application switcher with a grid of open windows</summary>
     </key>
     <key name="grid-alt-tab-isolate-workspaces" type="b">
@@ -1462,7 +1466,7 @@
       <default>true</default>
       <summary>Collect application tray icons behind a panel arrow</summary>
     </key>
-    <child name="dock" schema="org.gnome.shell.extensions.simple-taskbar.dock"/>
-    <child name="default-panel" schema="org.gnome.shell.extensions.simple-taskbar.default-panel"/>
+    <child name="dock" schema="org.gnome.shell.extensions.simple-taskbar-dev.dock"/>
+    <child name="default-panel" schema="org.gnome.shell.extensions.simple-taskbar-dev.default-panel"/>
   </schema>
 </schemalist>

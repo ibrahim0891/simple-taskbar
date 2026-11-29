@@ -12,7 +12,7 @@ import {
 } from './panelLayout.js';
 import {allocatePanelButtonHighlightLayers} from './panelButtonHighlightLayer.js';
 
-export const ExtensionPanelActor = GObject.registerClass(
+export const ExtensionPanelActor = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ExtensionPanelActor'},
 class ExtensionPanelActor extends St.Widget {
     constructor() {
         super({

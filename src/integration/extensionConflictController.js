@@ -124,7 +124,7 @@ export class ExtensionConflictController {
             () => {
                 this._selfDisableIdleId = 0;
                 Main.extensionManager.disableExtension(
-                    'simple-taskbar@sultech'
+                    'simple-taskbar-dev@ibrahim'
                 );
                 return GLib.SOURCE_REMOVE;
             }

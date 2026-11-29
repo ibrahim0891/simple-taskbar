@@ -25,7 +25,7 @@ export function createNotificationBadgeOptionsButton(settings) {
     );
 }
 
-const NotificationBadgeOptionsDialog = GObject.registerClass(
+const NotificationBadgeOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_NotificationBadgeOptionsDialog'},
 class NotificationBadgeOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

@@ -23,7 +23,7 @@ export function createDynamicTransparencyOptionsButton(settings, keys) {
     );
 }
 
-export const DynamicTransparencyOptionsDialog = GObject.registerClass(
+export const DynamicTransparencyOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_DynamicTransparencyOptionsDialog'},
 class DynamicTransparencyOptionsDialog extends PreferencesOptionsDialog {
     constructor({
         settings,

@@ -97,3 +97,9 @@ project.
 measurements of the Windows 10 Start glyph at 16 px. The Windows logo is a
 Microsoft trademark and is included only to reproduce the Windows 10 visual
 style.
+
+## Windows 11 Task View icons
+
+`icons/taskbar/win11/task-view-light.svg` and
+`icons/taskbar/win11/task-view-dark.svg` were drawn for Simple Taskbar to
+reproduce the Windows 11 Task View taskbar button style.

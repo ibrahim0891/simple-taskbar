@@ -30,7 +30,7 @@ export function createApplicationGroupingOptionsButton(settings, forceLabels = f
     );
 }
 
-export const ApplicationGroupingOptionsDialog = GObject.registerClass(
+export const ApplicationGroupingOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ApplicationGroupingOptionsDialog'},
 class ApplicationGroupingOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent, forceLabels = false}) {
         super({

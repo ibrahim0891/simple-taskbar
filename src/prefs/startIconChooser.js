@@ -100,7 +100,7 @@ export function getStartIconDisplayName(location) {
     return file.get_basename() ?? location;
 }
 
-export const StartIconChooserDialog = GObject.registerClass(
+export const StartIconChooserDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_StartIconChooserDialog'},
 class StartIconChooserDialog extends Adw.Window {
     constructor({extensionPath, settings, parent}) {
         super({
