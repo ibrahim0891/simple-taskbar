@@ -143,7 +143,46 @@ function discoverInstalledIconThemes() {
     );
 }
 
-function createFolderPreview(themeName, scaleFactor, installed) {
+function populateFolderPreviewGrid(grid, themeName, scaleFactor, paintableCache, paths) {
+    let resolved = paintableCache.get(themeName);
+    if (!resolved) {
+        const previewTheme = Gtk.IconTheme.new();
+        previewTheme.set_search_path(paths);
+        previewTheme.set_theme_name(themeName);
+
+        resolved = PREVIEW_SLOT_CANDIDATES.map(candidates => {
+            for (const iconName of candidates) {
+                if (previewTheme.has_icon(iconName)) {
+                    const paintable = previewTheme.lookup_icon(
+                        iconName,
+                        null,
+                        PREVIEW_LOOKUP_SIZE,
+                        scaleFactor,
+                        Gtk.TextDirection.NONE,
+                        Gtk.IconLookupFlags.FORCE_REGULAR
+                    );
+                    if (paintable)
+                        return paintable;
+                }
+            }
+            return null;
+        });
+        paintableCache.set(themeName, resolved);
+    }
+
+    resolved.forEach((paintable, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const image = paintable
+            ? Gtk.Image.new_from_paintable(paintable)
+            : new Gtk.Image({icon_name: 'image-missing-symbolic'});
+        image.set_pixel_size(PREVIEW_ICON_SIZE);
+        image.set_size_request(PREVIEW_ICON_SIZE, PREVIEW_ICON_SIZE);
+        grid.attach(image, col, row, 1, 1);
+    });
+}
+
+function createFolderPreview(themeName, scaleFactor, installed, previewLoader = null) {
     // Outer wrapper adds the margin that add_prefix eats so the card is not clipped.
     const wrapper = new Gtk.Box({
         width_request: PREVIEW_CARD_SIZE + 8,
@@ -179,10 +218,6 @@ function createFolderPreview(themeName, scaleFactor, installed) {
         return wrapper;
     }
 
-    const previewTheme = Gtk.IconTheme.new();
-    previewTheme.set_search_path(iconSearchPaths());
-    previewTheme.set_theme_name(themeName);
-
     const grid = new Gtk.Grid({
         row_spacing: 2,
         column_spacing: 2,
@@ -198,32 +233,17 @@ function createFolderPreview(themeName, scaleFactor, installed) {
         margin_end: 5,
     });
 
-    PREVIEW_SLOT_CANDIDATES.forEach((candidates, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        let paintable = null;
-        for (const iconName of candidates) {
-            if (previewTheme.has_icon(iconName)) {
-                paintable = previewTheme.lookup_icon(
-                    iconName,
-                    null,
-                    PREVIEW_LOOKUP_SIZE,
-                    scaleFactor,
-                    Gtk.TextDirection.NONE,
-                    Gtk.IconLookupFlags.FORCE_REGULAR
-                );
-                if (paintable)
-                    break;
-            }
-        }
-
-        const image = paintable
-            ? Gtk.Image.new_from_paintable(paintable)
-            : new Gtk.Image({icon_name: 'image-missing-symbolic'});
-        image.set_pixel_size(PREVIEW_ICON_SIZE);
-        image.set_size_request(PREVIEW_ICON_SIZE, PREVIEW_ICON_SIZE);
-        grid.attach(image, col, row, 1, 1);
-    });
+    if (previewLoader) {
+        previewLoader.enqueue(grid, themeName, scaleFactor);
+    } else {
+        populateFolderPreviewGrid(
+            grid,
+            themeName,
+            scaleFactor,
+            new Map(),
+            iconSearchPaths()
+        );
+    }
 
     box.append(grid);
     wrapper.append(box);
@@ -282,8 +302,67 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
     let installedPageOpen = false;
     let installedDirty = true;
     let cachedInstalledThemes = null;
+    const searchPaths = iconSearchPaths();
+    const previewPaintableCache = new Map();
+    const previewQueue = [];
+    let previewIdleId = 0;
     const packRows = [];
     let installedRowWidgets = [];
+
+    const stopPreviewIdle = () => {
+        if (previewIdleId) {
+            GLib.source_remove(previewIdleId);
+            previewIdleId = 0;
+        }
+    };
+
+    const previewLoader = {
+        enqueue(grid, themeName, scale) {
+            if (previewPaintableCache.has(themeName)) {
+                populateFolderPreviewGrid(
+                    grid,
+                    themeName,
+                    scale,
+                    previewPaintableCache,
+                    searchPaths
+                );
+                return;
+            }
+
+            let alive = true;
+            grid.connect('destroy', () => {
+                alive = false;
+            });
+            previewQueue.push({
+                grid,
+                themeName,
+                scale,
+                isAlive: () => alive,
+            });
+            if (previewIdleId)
+                return;
+
+            previewIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                while (previewQueue.length > 0) {
+                    const task = previewQueue.shift();
+                    if (!task.isAlive())
+                        continue;
+
+                    populateFolderPreviewGrid(
+                        task.grid,
+                        task.themeName,
+                        task.scale,
+                        previewPaintableCache,
+                        searchPaths
+                    );
+                    if (previewQueue.length > 0)
+                        return GLib.SOURCE_CONTINUE;
+                }
+                previewIdleId = 0;
+                return GLib.SOURCE_REMOVE;
+            });
+        },
+    };
 
     const stopPulse = () => {
         if (pulseId) {
@@ -309,7 +388,12 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
     const setRowPreview = (entry, themeName, installed) => {
         if (entry.previewWidget)
             entry.row.remove(entry.previewWidget);
-        entry.previewWidget = createFolderPreview(themeName, scaleFactor, installed);
+        entry.previewWidget = createFolderPreview(
+            themeName,
+            scaleFactor,
+            installed,
+            previewLoader
+        );
         entry.row.add_prefix(entry.previewWidget);
     };
 
@@ -406,7 +490,12 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
                     title: theme.name,
                     subtitle: active ? `${theme.scope} • ${_('Active')}` : theme.scope,
                 });
-                row.add_prefix(createFolderPreview(theme.id, scaleFactor, true));
+                row.add_prefix(createFolderPreview(
+                    theme.id,
+                    scaleFactor,
+                    true,
+                    previewLoader
+                ));
 
                 const applyButton = new Gtk.Button({
                     label: active ? _('Active') : _('Apply'),
@@ -436,8 +525,10 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
     };
 
     const syncAll = ({invalidateCache = false} = {}) => {
-        if (invalidateCache)
+        if (invalidateCache) {
             cachedInstalledThemes = null;
+            previewPaintableCache.clear();
+        }
         syncPackRows();
         installedNavRow.subtitle = _('Active: %s').format(
             interfaceSettings.get_string(ICON_THEME_KEY)
@@ -615,6 +706,9 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
         stopPulse();
         stopSyncIdle();
         stopRebuildIdle();
+        stopPreviewIdle();
+        previewQueue.length = 0;
+        previewPaintableCache.clear();
         interfaceSettings.disconnect(interfaceSignalId);
         activeSubprocess?.force_exit();
         activeCancellable?.cancel();

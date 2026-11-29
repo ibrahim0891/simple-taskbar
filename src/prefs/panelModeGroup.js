@@ -80,7 +80,8 @@ function applyMode(settings, mode) {
     }
 
     setPanelMode(settings, mode);
-    if (mode !== PANEL_MODE_MACOS_DOCK && mode !== PANEL_MODE_UBUNTU)
+    if (mode !== PANEL_MODE_MACOS_DOCK && mode !== PANEL_MODE_UBUNTU &&
+        settings.get_boolean('dock-mode'))
         settings.set_boolean('dock-mode', false);
 }
 

@@ -24,7 +24,7 @@ export function createRunningIndicatorReserveOptionsButton(settings) {
     );
 }
 
-export const RunningIndicatorReserveDialog = GObject.registerClass(
+export const RunningIndicatorReserveDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_RunningIndicatorReserveDialog'},
 class RunningIndicatorReserveDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

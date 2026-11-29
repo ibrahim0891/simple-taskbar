@@ -29,7 +29,7 @@ export function createWindowPreviewOptionsButton(settings) {
     );
 }
 
-export const WindowPreviewOptionsDialog = GObject.registerClass(
+export const WindowPreviewOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_WindowPreviewOptionsDialog'},
 class WindowPreviewOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

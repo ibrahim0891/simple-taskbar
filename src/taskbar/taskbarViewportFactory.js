@@ -11,7 +11,7 @@ import {
 } from '../overflow/applicationOverflowController.js';
 import {MaximumSizeClamp} from './maximumSizeClamp.js';
 
-export const TaskbarViewport = GObject.registerClass(
+export const TaskbarViewport = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_TaskbarViewport'},
 class TaskbarViewport extends St.ScrollView {
     constructor(params = {}) {
         super(params);

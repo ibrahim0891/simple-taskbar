@@ -24,7 +24,7 @@ export function createStartButtonOptionsButton(settings) {
     );
 }
 
-export const StartButtonOptionsDialog = GObject.registerClass(
+export const StartButtonOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_StartButtonOptionsDialog'},
 class StartButtonOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

@@ -16,7 +16,7 @@ import {
     MAGNIFY_EPSILON,
 } from './taskbarHoverAnimationUtils.js';
 
-const HoverAnimationCloneHost = GObject.registerClass(
+const HoverAnimationCloneHost = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_HoverAnimationCloneHost'},
 class HoverAnimationCloneHost extends Clutter.Actor {
     vfunc_pick(pickContext) {
         for (const child of this.get_children())

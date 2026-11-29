@@ -29,7 +29,7 @@ export function createShowDesktopButtonOptionsButton(settings) {
     );
 }
 
-export const ShowDesktopButtonOptionsDialog = GObject.registerClass(
+export const ShowDesktopButtonOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ShowDesktopButtonOptionsDialog'},
 class ShowDesktopButtonOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

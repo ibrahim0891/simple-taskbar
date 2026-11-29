@@ -14,7 +14,7 @@ import {
 } from '../shared/applicationAnimations.js';
 import {setWindowRestoreTarget} from '../taskbar/taskbarIconGeometryController.js';
 
-const MinimizedWindowThumbnail = GObject.registerClass(
+const MinimizedWindowThumbnail = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_MinimizedWindowThumbnail'},
 class MinimizedWindowThumbnail extends St.Widget {
     constructor(window, app, iconSize) {
         super({
@@ -98,7 +98,7 @@ class MinimizedWindowThumbnail extends St.Widget {
     }
 });
 
-export const MinimizedWindowLocation = GObject.registerClass(
+export const MinimizedWindowLocation = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_MinimizedWindowLocation'},
 class MinimizedWindowLocation extends LocationApp {
     constructor(window, app) {
         super({

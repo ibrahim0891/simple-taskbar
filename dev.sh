@@ -3,7 +3,7 @@
 
 set -eu
 
-UUID='simple-taskbar@sultech'
+UUID='simple-taskbar-dev@ibrahim'
 PROJECT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 SOURCE_DIR="$PROJECT_DIR"
 ACCOUNT_HOME=$(getent passwd "$(id -u)" | cut -d: -f6)

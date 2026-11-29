@@ -28,7 +28,7 @@ export function createPinnedApplicationBehaviorOptionsButton(settings) {
     );
 }
 
-export const PinnedApplicationBehaviorOptionsDialog = GObject.registerClass(
+export const PinnedApplicationBehaviorOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_PinnedApplicationBehaviorOptionsDialog'},
 class PinnedApplicationBehaviorOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

@@ -68,6 +68,8 @@ export function applyWindows10ThemeDefaults(settings) {
     setInteger(settings, 'start-button-padding', 0);
     setBoolean(settings, 'transparency-enabled', false);
     setBoolean(settings, 'activities-button-visible', false);
+    setBoolean(settings, 'windows-11-task-view-visible', true);
+    setBoolean(settings, 'grid-alt-tab-enabled', true);
     setString(settings, 'clock-style', 'windows');
     applyWindows10ThemeSettings(settings);
 }

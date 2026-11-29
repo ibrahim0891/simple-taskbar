@@ -57,4 +57,5 @@ export function applyFloatingIslandDefaults(settings) {
     settings.set_boolean('panel-theme-follow-system', true);
     settings.set_boolean('transparency-enabled', true);
     settings.set_int('transparency-level', 25);
+    settings.set_boolean('grid-alt-tab-enabled', false);
 }

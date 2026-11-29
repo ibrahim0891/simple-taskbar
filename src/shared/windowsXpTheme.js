@@ -87,6 +87,7 @@ export function applyWindowsXpThemeSettings(settings) {
     setBoolean(settings, 'panel-border-light-enabled', false);
     setBoolean(settings, 'application-overflow-enabled', true);
     setBoolean(settings, 'hide-app-labels', false);
+    setBoolean(settings, 'grid-alt-tab-enabled', false);
     setString(
         settings,
         'animate-appicon-hover-animation-type',

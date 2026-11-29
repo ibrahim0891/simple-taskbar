@@ -10,14 +10,22 @@ import {GridAltTabPopup} from './gridAltTabPopup.js';
 
 const FORWARD_BINDING = 'grid-alt-tab-hotkey';
 const BACKWARD_BINDING = 'grid-alt-tab-backward-hotkey';
+const GROUP_BINDINGS = new Set([
+    'switch-group',
+    'switch-group-backward',
+]);
 const SYSTEM_FORWARD_ACTIONS = [
     Meta.KeyBindingAction.SWITCH_APPLICATIONS,
     Meta.KeyBindingAction.SWITCH_WINDOWS,
-    Meta.KeyBindingAction.SWITCH_GROUP,
 ];
 const SYSTEM_BACKWARD_ACTIONS = [
     Meta.KeyBindingAction.SWITCH_APPLICATIONS_BACKWARD,
     Meta.KeyBindingAction.SWITCH_WINDOWS_BACKWARD,
+];
+const GROUP_FORWARD_ACTIONS = [
+    Meta.KeyBindingAction.SWITCH_GROUP,
+];
+const GROUP_BACKWARD_ACTIONS = [
     Meta.KeyBindingAction.SWITCH_GROUP_BACKWARD,
 ];
 
@@ -106,25 +114,32 @@ export class GridAltTabController {
     }
 
     _startSwitcher(backward, _display, _window, _event, binding) {
-        this._showSwitcher(backward, binding);
+        this._showSwitcher(backward, binding, false);
     }
 
     _startSystemSwitcher(_display, _window, _event, binding) {
-        this._showSwitcher(binding.is_reversed(), binding);
+        const groupOnly = GROUP_BINDINGS.has(binding.get_name());
+        this._showSwitcher(binding.is_reversed(), binding, groupOnly);
     }
 
-    _showSwitcher(backward, binding) {
+    _showSwitcher(backward, binding, groupOnly = false) {
         this._closePopup();
 
         const monitor = this._getSwitcherMonitor();
-        const windows = this._getSwitcherWindows(monitor);
+        const windows = this._getSwitcherWindows(monitor, groupOnly);
+        const forwardActions = groupOnly
+            ? switchActionSet(Meta.KeyBindingAction.NONE, GROUP_FORWARD_ACTIONS)
+            : switchActionSet(this._forwardAction, SYSTEM_FORWARD_ACTIONS);
+        const backwardActions = groupOnly
+            ? switchActionSet(Meta.KeyBindingAction.NONE, GROUP_BACKWARD_ACTIONS)
+            : switchActionSet(this._backwardAction, SYSTEM_BACKWARD_ACTIONS);
         const popup = new GridAltTabPopup(
             windows,
             monitor,
             this._settings.get_int('grid-alt-tab-max-card-size'),
             {
-                forward: switchActionSet(this._forwardAction, SYSTEM_FORWARD_ACTIONS),
-                backward: switchActionSet(this._backwardAction, SYSTEM_BACKWARD_ACTIONS),
+                forward: forwardActions,
+                backward: backwardActions,
             },
             windows[0] === this._getFocusedWindow()
         );
@@ -155,7 +170,7 @@ export class GridAltTabController {
             Main.layoutManager.primaryMonitor;
     }
 
-    _getSwitcherWindows(monitor) {
+    _getSwitcherWindows(monitor, groupOnly = false) {
         const workspace = this._settings.get_boolean(
             'grid-alt-tab-isolate-workspaces'
         )
@@ -168,7 +183,7 @@ export class GridAltTabController {
         const isolateMonitors = this._settings.get_boolean(
             'grid-alt-tab-isolate-monitors'
         );
-        return tabList
+        const windows = tabList
             .map(window =>
                 window.is_attached_dialog()
                     ? window.get_transient_for()
@@ -178,6 +193,24 @@ export class GridAltTabController {
                 (!isolateMonitors ||
                     window.get_monitor() === monitor.index) &&
                 allWindows.indexOf(window) === index);
+
+        if (!groupOnly)
+            return windows;
+
+        const focusedWindow = this._getFocusedWindow();
+        if (!focusedWindow)
+            return windows;
+
+        const tracker = Shell.WindowTracker.get_default();
+        const focusedApp = tracker.get_window_app(focusedWindow);
+        if (focusedApp)
+            return windows.filter(window => tracker.get_window_app(window) === focusedApp);
+
+        const focusedWmClass = focusedWindow.get_wm_class();
+        if (focusedWmClass)
+            return windows.filter(window => window.get_wm_class() === focusedWmClass);
+
+        return windows;
     }
 
     _getFocusedWindow() {

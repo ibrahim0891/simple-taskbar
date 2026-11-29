@@ -34,6 +34,7 @@ function doubleValue(value) {
 }
 
 const SliderArea = GObject.registerClass({
+    GTypeName: 'SimpleTaskbarDev_SliderArea',
     Implements: [Gtk.AccessibleRange],
 }, class SliderArea extends Gtk.DrawingArea {
     constructor({setCurrentValue, ...params}) {
@@ -52,7 +53,7 @@ const SliderArea = GObject.registerClass({
     }
 });
 
-export const SliderRow = GObject.registerClass(
+export const SliderRow = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_SliderRow'},
 class SliderRow extends Adw.ActionRow {
     constructor({title, subtitle, lower, upper, step = 1, digits = 0, unit = '', format = null, width = SLIDER_WIDTH}) {
         super({title, subtitle});

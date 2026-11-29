@@ -22,6 +22,7 @@ import {
 import {allocatePanelButtonHighlightLayers} from './panelButtonHighlightLayer.js';
 import {PanelClockController} from './panelClockController.js';
 import {PanelSearchBarController} from './panelSearchBarController.js';
+import {PanelTaskViewController} from './panelTaskViewController.js';
 import {PanelWeatherController} from './panelWeatherController.js';
 import {placePanelItems} from '../shared/panelItemOrder.js';
 import {createPanelItems, refreshPanelBoxSizes} from './panelItems.js';
@@ -66,6 +67,7 @@ const GNOME_PANEL_SIZE = 32;
 
 export class PrimaryPanelController {
     constructor({
+        extensionDir,
         settings,
         panelHeight,
         core,
@@ -77,6 +79,7 @@ export class PrimaryPanelController {
         queueOverviewRelayout,
         isAutoHideBlocked,
     }) {
+        this._extensionDir = extensionDir;
         this._settings = settings;
         this._panelHeight = panelHeight;
         this._core = core;
@@ -109,6 +112,7 @@ export class PrimaryPanelController {
         this._activitiesController = null;
         this._clockController = null;
         this._searchBarController = null;
+        this._taskViewController = null;
         this._weatherController = null;
         this._verticalPanelCompatibilityController =
             new VerticalPanelCompatibilityController(settings);
@@ -224,6 +228,18 @@ export class PrimaryPanelController {
         this._clockController.enable();
         this._searchBarController = new PanelSearchBarController(this._settings);
         this._searchBarController.enable();
+        this._taskViewController = new PanelTaskViewController({
+            settings: this._settings,
+            extensionDir: this._extensionDir,
+            getIconSize: () => this._core.iconSizer.iconSize,
+            onActivate: () => {
+                this._core.startButtonController.closeMenus();
+                this._searchBarController?.close(false);
+                this._core.windowPreviews.hideTooltip(false);
+                this._core.windowPreviews.hide();
+            },
+        });
+        this._taskViewController.enable();
         this._weatherController = new PanelWeatherController(this._settings);
         this._weatherController.enable();
         this._themeController = new PrimaryPanelThemeController(
@@ -296,6 +312,8 @@ export class PrimaryPanelController {
         this._clockController = null;
         this._searchBarController.destroy();
         this._searchBarController = null;
+        this._taskViewController.destroy();
+        this._taskViewController = null;
         this._weatherController.destroy();
         this._weatherController = null;
         this._focusedAppController.destroy();
@@ -321,6 +339,7 @@ export class PrimaryPanelController {
         this._startButton = null;
         this._taskbarBin = null;
         this._core = null;
+        this._extensionDir = null;
         this._showDesktopButton = null;
         this._folderMenuButton = null;
         this._onAppAlignmentChanged = null;
@@ -338,6 +357,11 @@ export class PrimaryPanelController {
         this._activitiesController.sync();
         this.position();
         this._clockController.sync();
+        this.syncTaskViewAppearance();
+    }
+
+    syncTaskViewAppearance() {
+        this._taskViewController?.syncAppearance();
     }
 
     _createGeometryController() {
@@ -540,6 +564,7 @@ export class PrimaryPanelController {
             this._settings.get_strv('panel-item-order')
         );
         this._placeSearchBarNextToStart();
+        this._placeTaskViewNextToStart();
         this._weatherController?.sync();
         this._buttonPaddingController.syncEdgePadding();
         this._notificationAreaController.syncRightBoxActors(
@@ -554,19 +579,48 @@ export class PrimaryPanelController {
         this.updateTaskbarWidth();
     }
 
-    _placeSearchBarNextToStart() {
-        const actor = this._searchBarController?.actor;
-        const startParent = this._startButton?.get_parent();
-        if (!actor || !startParent)
+    _placeSiblingAboveAnchor(actor, anchor) {
+        const parent = anchor?.get_parent();
+        if (!actor || !parent)
             return;
 
-        if (actor.get_parent() !== startParent) {
+        if (actor.get_parent() !== parent) {
             actor.get_parent()?.remove_child(actor);
-            startParent.insert_child_above(actor, this._startButton);
+            parent.insert_child_above(actor, anchor);
         } else {
-            startParent.set_child_above_sibling(actor, this._startButton);
+            parent.set_child_above_sibling(actor, anchor);
         }
-        this._searchBarController.sync();
+    }
+
+    _placeSearchBarNextToStart() {
+        this._placeSiblingAboveAnchor(this._searchBarController?.actor, this._startButton);
+        this._searchBarController?.sync();
+    }
+
+    _placeTaskViewNextToStart() {
+        const actor = this._taskViewController?.actor;
+        if (!actor)
+            return;
+
+        const searchActor = this._searchBarController?.actor;
+        const startParent = this._startButton?.get_parent();
+        const anchor = searchActor && searchActor.get_parent() === startParent
+            ? searchActor
+            : this._startButton;
+        if (startParent) {
+            this._placeSiblingAboveAnchor(actor, anchor);
+        } else {
+            const taskbarParent = this._taskbarBin?.get_parent();
+            if (taskbarParent) {
+                if (actor.get_parent() !== taskbarParent) {
+                    actor.get_parent()?.remove_child(actor);
+                    taskbarParent.insert_child_below(actor, this._taskbarBin);
+                } else {
+                    taskbarParent.set_child_below_sibling(actor, this._taskbarBin);
+                }
+            }
+        }
+        this._taskViewController.sync();
     }
 
     _syncShowDesktopPanelCorner() {
@@ -828,6 +882,12 @@ export class PrimaryPanelController {
             syncVerticalItems: () => this._verticalItemsController.sync(),
         });
         this._startButton.connectObject('notify::visible', () => {
+            this.updateTaskbarWidth();
+        }, this);
+        this._searchBarController.actor.connectObject('notify::visible', () => {
+            this.updateTaskbarWidth();
+        }, this);
+        this._taskViewController.actor.connectObject('notify::visible', () => {
             this.updateTaskbarWidth();
         }, this);
         Main.extensionManager.connectObject(

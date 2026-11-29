@@ -11,7 +11,7 @@ import {RunningIndicator} from '../taskbar/runningIndicator.js';
 const INDICATOR_GAP = 2;
 const INDICATOR_LENGTH = 24;
 
-const StartMenuIconStack = GObject.registerClass(
+const StartMenuIconStack = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_StartMenuIconStack'},
 class StartMenuIconStack extends St.Widget {
     constructor(icon, indicator) {
         super({

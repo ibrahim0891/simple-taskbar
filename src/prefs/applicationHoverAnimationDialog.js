@@ -110,7 +110,7 @@ export function createApplicationHoverAnimationOptionsButton(settings) {
     );
 }
 
-export const ApplicationHoverAnimationDialog = GObject.registerClass(
+export const ApplicationHoverAnimationDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ApplicationHoverAnimationDialog'},
 class ApplicationHoverAnimationDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

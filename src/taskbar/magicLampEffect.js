@@ -21,7 +21,7 @@ function clampProgress(progress) {
 
 export class MagicLampEffect extends Clutter.DeformEffect {
     static {
-        GObject.registerClass(this);
+        GObject.registerClass({GTypeName: 'SimpleTaskbarDev_MagicLampEffect'}, this);
     }
 
     constructor(iconGeometry, getIconGeometry, panelPosition, restore, onDone) {
