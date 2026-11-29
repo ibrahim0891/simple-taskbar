@@ -61,4 +61,5 @@ export function applyUbuntuDockDefaults(settings) {
     settings.set_boolean('dock-show-trash', true);
     settings.set_boolean('dock-show-mounts', true);
     settings.set_boolean('dock-show-minimized-windows', false);
+    settings.set_boolean('grid-alt-tab-enabled', false);
 }

@@ -474,10 +474,12 @@ function savePanelModeSettings(settings, mode) {
 }
 
 function restoreSettingValue(settings, key, value) {
-    if (value && settings.settings_schema.get_key(key).range_check(value))
-        settings.set_value(key, value);
-    else
+    if (value && settings.settings_schema.get_key(key).range_check(value)) {
+        if (!settings.get_value(key).equal(value))
+            settings.set_value(key, value);
+    } else if (settings.get_user_value(key) !== null) {
         settings.reset(key);
+    }
 }
 
 function restorePanelModeSettings(settings, mode) {
@@ -497,8 +499,10 @@ function restorePanelModeSettings(settings, mode) {
 }
 
 function resetPanelModeSettings(settings, mode) {
-    for (const key of panelModeSettingKeys(settings, mode))
-        settings.reset(key);
+    for (const key of panelModeSettingKeys(settings, mode)) {
+        if (settings.get_user_value(key) !== null)
+            settings.reset(key);
+    }
 }
 
 function saveDockLayout(settings) {
@@ -666,29 +670,33 @@ function applyInitialPanelModeSettings(settings, mode) {
 }
 
 function setModeFlags(settings, mode) {
-    settings.set_boolean(
+    setBoolean(
+        settings,
         'default-gnome-panel',
         mode === PANEL_MODE_DEFAULT || isDockThemeMode(mode)
     );
-    settings.set_boolean(
+    setBoolean(
+        settings,
         'windows-xp-theme-enabled',
         mode === PANEL_MODE_WINDOWS_XP
     );
-    settings.set_boolean(
+    setBoolean(
+        settings,
         'windows-10-theme-enabled',
         mode === PANEL_MODE_WINDOWS_10
     );
-    settings.set_boolean(
+    setBoolean(
+        settings,
         'windows-11-theme-enabled',
         mode === PANEL_MODE_WINDOWS_11
     );
-    settings.set_boolean('macos-dock-theme-enabled', mode === PANEL_MODE_MACOS_DOCK);
-    settings.set_boolean('ubuntu-theme-enabled', mode === PANEL_MODE_UBUNTU);
-    settings.set_boolean('floating-island-theme-enabled', mode === PANEL_MODE_FLOATING_ISLAND);
+    setBoolean(settings, 'macos-dock-theme-enabled', mode === PANEL_MODE_MACOS_DOCK);
+    setBoolean(settings, 'ubuntu-theme-enabled', mode === PANEL_MODE_UBUNTU);
+    setBoolean(settings, 'floating-island-theme-enabled', mode === PANEL_MODE_FLOATING_ISLAND);
     if (isDockThemeMode(mode))
-        settings.set_boolean('dock-mode', true);
+        setBoolean(settings, 'dock-mode', true);
     else if (mode !== PANEL_MODE_DEFAULT)
-        settings.set_boolean('dock-mode', false);
+        setBoolean(settings, 'dock-mode', false);
 }
 
 export function setPanelMode(settings, mode) {

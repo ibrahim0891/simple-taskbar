@@ -33,6 +33,7 @@ class RoutedSettings {
         this.mainSettings = mainSettings;
         this._routes = routes;
         this._allSettings = [mainSettings, ...routes.map(route => route.settings)];
+        this._targetCache = new Map();
         this._connections = new Map();
         this._nextConnectionId = 1;
         this._deferDuringTransition = deferSignalsDuringTransition;
@@ -73,6 +74,7 @@ class RoutedSettings {
             this._transitionSignalId = 0;
         }
         this._onTransitionEnd = null;
+        this._targetCache.clear();
         this._suppressedChange = false;
         this._transitionActive = false;
     }
@@ -97,9 +99,15 @@ class RoutedSettings {
     }
 
     _target(key) {
+        let target = this._targetCache.get(key);
+        if (target)
+            return target;
+
         const route = this._routes.find(candidate =>
             key.startsWith(candidate.prefix) || candidate.keys.includes(key));
-        return route ? route.settings : this.mainSettings;
+        target = route ? route.settings : this.mainSettings;
+        this._targetCache.set(key, target);
+        return target;
     }
 
     _signalTargets(signal) {

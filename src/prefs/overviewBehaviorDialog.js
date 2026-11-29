@@ -42,7 +42,7 @@ export function createOverviewBehaviorButton(
     );
 }
 
-export const OverviewBehaviorDialog = GObject.registerClass(
+export const OverviewBehaviorDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_OverviewBehaviorDialog'},
 class OverviewBehaviorDialog extends PreferencesOptionsDialog {
     constructor({settings, parent, keys, axisProfile, title}) {
         super({

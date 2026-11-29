@@ -8,7 +8,7 @@ import * as Dash from 'resource:///org/gnome/shell/ui/dash.js';
 
 import {REFLOW_ANIMATION_TIME} from './reflowAnimation.js';
 
-export const TaskbarItemContainer = GObject.registerClass(
+export const TaskbarItemContainer = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_TaskbarItemContainer'},
 class TaskbarItemContainer extends Dash.DashItemContainer {
     constructor() {
         super();

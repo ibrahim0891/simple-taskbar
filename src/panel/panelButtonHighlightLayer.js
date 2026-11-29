@@ -51,7 +51,7 @@ export function allocatePanelButtonHighlightLayers(panel, box) {
     }
 }
 
-export const PanelButtonHighlightLayer = GObject.registerClass(
+export const PanelButtonHighlightLayer = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_PanelButtonHighlightLayer'},
 class PanelButtonHighlightLayer extends St.Widget {
     constructor(settings, boxes, getPanelHeight, getIconSize) {
         super({reactive: false});

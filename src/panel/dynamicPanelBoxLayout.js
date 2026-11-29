@@ -4,7 +4,7 @@
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 
-export const DynamicPanelBoxLayout = GObject.registerClass(
+export const DynamicPanelBoxLayout = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_DynamicPanelBoxLayout'},
 class DynamicPanelBoxLayout extends Clutter.BoxLayout {
     constructor(panel, geometry) {
         super();

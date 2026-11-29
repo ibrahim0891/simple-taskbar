@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.simple-taskbar.legacy"
-          path="/org/gnome/shell/extensions/simple-taskbar/">
+  <schema id="org.gnome.shell.extensions.simple-taskbar-dev.legacy"
+          path="/org/gnome/shell/extensions/simple-taskbar-dev/">
     <key name="dock-mode" type="b"><default>false</default></key>
     <key name="dock-hide-dash-enabled" type="b"><default>false</default></key>
     <key name="dock-launch-to-desktop-enabled" type="b"><default>false</default></key>

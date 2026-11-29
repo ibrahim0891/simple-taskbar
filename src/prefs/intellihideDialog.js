@@ -31,7 +31,7 @@ export function createIntellihideOptionsButton(
     );
 }
 
-export const IntellihideOptionsDialog = GObject.registerClass(
+export const IntellihideOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_IntellihideOptionsDialog'},
 class IntellihideOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent, pointerRevealKey, autohideKey, keys, positionKey, edgeReveal, descriptions}) {
         super({

@@ -22,7 +22,7 @@ export function createClockOptionsButton(settings) {
     );
 }
 
-export const ClockOptionsDialog = GObject.registerClass(
+export const ClockOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ClockOptionsDialog'},
 class ClockOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="org.gnome.shell.extensions.simple-taskbar.default-panel"
-          path="/org/gnome/shell/extensions/simple-taskbar/default-panel/">
+  <schema id="org.gnome.shell.extensions.simple-taskbar-dev.default-panel"
+          path="/org/gnome/shell/extensions/simple-taskbar-dev/default-panel/">
     <key name="default-panel-button-corner-radius" type="i">
       <range min="-1" max="16"/>
       <default>-1</default>

@@ -5,12 +5,14 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 
-const ICON_SIZE = 48;
+const ICON_SIZE = 32;
 const SAMPLE_STEP = 2;
 const MINIMUM_ALPHA = 30;
 const SATURATION_THRESHOLD = 0.15;
 const NORMALISED_SATURATION = 0.65;
 const NORMALISED_VALUE = 0.9;
+const SHARED_COLORS = new Map();
+let sharedThemeName = null;
 
 function iconPixbuf(app, iconTheme) {
     let gicon = app.icon;
@@ -140,17 +142,24 @@ function toHex({hue, saturation, value}) {
 
 export class IconDominantColorCache {
     constructor() {
-        this._colors = new Map();
         this._iconTheme = new St.IconTheme();
+        const themeName = St.Settings.get().gtk_icon_theme;
+        if (sharedThemeName !== themeName) {
+            SHARED_COLORS.clear();
+            sharedThemeName = themeName;
+        }
+        this._colors = SHARED_COLORS;
         St.TextureCache.get_default().connectObject(
-            'icon-theme-changed', () => this._colors.clear(),
+            'icon-theme-changed', () => {
+                SHARED_COLORS.clear();
+                sharedThemeName = St.Settings.get().gtk_icon_theme;
+            },
             this
         );
     }
 
     destroy() {
         St.TextureCache.get_default().disconnectObject(this);
-        this._colors.clear();
         this._colors = null;
         this._iconTheme = null;
     }

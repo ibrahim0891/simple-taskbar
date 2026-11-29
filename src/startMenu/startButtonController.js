@@ -22,29 +22,16 @@ import {
 } from '../shared/blurMyShellUtils.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
 import {
-    taskbarGlassHeight,
-    taskbarHighlightLength,
-    taskbarIconButtonWidth,
-    taskbarCrossAxisParityOffset,
     taskbarPanelHeight,
-    taskbarVisualPanelHeight,
-    taskbarVerticalItemExtent,
 } from '../shared/panelSizing.js';
 import {
-    CLASSIC_HIGHLIGHT_SETTINGS,
     HIGHLIGHT_LENGTH_SETTING_KEYS,
     HIGHLIGHT_SIZE_SETTING_KEYS,
     TASKBAR_HIGHLIGHT_SETTING_KEYS,
-    TASKBAR_HIGHLIGHT_STYLE,
-    customClassicHighlightColorStyle,
 } from '../shared/classicHighlightSettings.js';
 import {normalizePanelItemOrder} from '../shared/panelItemOrder.js';
 import {
     RUNNING_INDICATOR_RESERVE_SETTING_KEYS,
-    runningIndicatorLeftReserve,
-    runningIndicatorReserveOffset,
-    runningIndicatorRightReserve,
-    runningIndicatorVerticalOffset,
 } from '../shared/runningIndicatorSettings.js';
 import {
     createTaskbarSeparator,
@@ -55,12 +42,15 @@ import {
 import {REFLOW_ANIMATION_TIME} from '../taskbar/reflowAnimation.js';
 import {startButtonVisible} from '../shared/startButtonLocation.js';
 import {bundledStartIconFile, isBundledStartIcon} from '../shared/startIcons.js';
-import {setStylePseudoClass} from '../shared/styleUtils.js';
 import {
     applyIconRenderScale,
-    hoverRenderScale,
     iconRenderScale,
 } from '../shared/applicationAnimations.js';
+import {
+    computeTaskbarIconButtonMetrics,
+    layoutTaskbarButtonHighlight,
+    syncTaskbarButtonHighlight,
+} from '../panel/taskbarIconButtonLayout.js';
 import {
     START_BUTTON_LOCATION_KEY,
     panelApplicationAlignment,
@@ -311,82 +301,18 @@ export class StartButtonController {
         const windowsXpTheme = this._settings.get_boolean(
             'windows-xp-theme-enabled'
         );
-        const vertical = panelIsVertical(this._settings);
-        const floatingDock = this._settings.isDock &&
-            !this._settings.get_boolean('dock-panel-mode');
-        const glassWidth = windowsXpTheme
-            ? this._windowsXpStartButton.width
-            : taskbarIconButtonWidth(iconSize);
-        const visualPanelHeight = taskbarVisualPanelHeight(
-            this._settings,
-            taskbarPanelHeight(this._settings, iconSize),
-            iconSize,
-            floatingDock
-        );
-        const glassHeight = taskbarGlassHeight(
-            this._settings,
-            visualPanelHeight,
+        const metrics = computeTaskbarIconButtonMetrics(this._settings, iconSize, {
             windowsXpTheme,
-            iconSize
-        );
-        const iconSpacing = windowsXpTheme
-            ? 0
-            : Math.max(this._settings.get_int('icon-spacing'), 0);
-        const indicatorPosition = this._settings.get_string(
-            'running-indicator-position'
-        );
-        const leftReserve = runningIndicatorLeftReserve(
-            this._settings,
-            indicatorPosition
-        );
-        const rightReserve = runningIndicatorRightReserve(
-            this._settings,
-            indicatorPosition
-        );
-        const glassMainExtent = vertical
-            ? Math.max(
-                taskbarVerticalItemExtent(
-                    this._settings,
-                    iconSize,
-                    indicatorPosition
-                ),
-                taskbarHighlightLength(this._settings, iconSize)
-            )
-            : Math.max(
-                glassWidth + leftReserve + rightReserve,
-                taskbarHighlightLength(this._settings, iconSize)
-            );
-        const glassCrossExtent = glassHeight;
-        const width = windowsXpTheme
-            ? this._windowsXpStartButton.width
-            : glassMainExtent + iconSpacing;
-        const highlightWidth = vertical ? glassCrossExtent : glassMainExtent;
-        const highlightHeight = vertical ? glassMainExtent : glassCrossExtent;
-        this._highlightRenderScale = hoverRenderScale(this._settings);
-        this._highlightHost.set_size(highlightWidth, highlightHeight);
-        for (const layer of [this._hover, this._classicHover]) {
-            layer.set_position(0, 0);
-            layer.set_size(
-                highlightWidth * this._highlightRenderScale,
-                highlightHeight * this._highlightRenderScale
-            );
-            layer.set_scale(1 / this._highlightRenderScale, 1 / this._highlightRenderScale);
-        }
+            fixedWidth: this._windowsXpStartButton.width,
+        });
+        const {vertical, visualPanelHeight, width} = metrics;
+        this._highlightRenderScale = metrics.highlightRenderScale;
+        layoutTaskbarButtonHighlight(this._highlightHost, this._hover, this._classicHover, metrics);
         this._syncClassicHighlight();
-        this._parityOffset = vertical
-            ? taskbarCrossAxisParityOffset(
-                this._settings,
-                visualPanelHeight,
-                iconSize
-            )
-            : 0;
+        this._parityOffset = metrics.parityOffset;
         this._content.translation_x = this._parityOffset;
-        this._icon.translation_x = vertical
-            ? 0
-            : runningIndicatorReserveOffset(leftReserve, rightReserve);
-        this._icon.translation_y = vertical
-            ? runningIndicatorVerticalOffset(this._settings, indicatorPosition)
-            : 0;
+        this._icon.translation_x = metrics.iconOffsetX;
+        this._icon.translation_y = metrics.iconOffsetY;
         const startButtonPosition = panelStartButtonPosition(this._settings);
         const leadingPadding = (!windowsXpTheme &&
             startButtonPosition === 'left'
@@ -728,43 +654,14 @@ export class StartButtonController {
     }
 
     _syncClassicHighlight() {
-        const classic = this._settings.get_string(
-            'taskbar-highlight-style'
-        ) === TASKBAR_HIGHLIGHT_STYLE.CLASSIC;
-        const windowsXpTheme = this._settings.get_boolean(
-            'windows-xp-theme-enabled'
-        );
-        const enabled = classic && !windowsXpTheme;
-        this._hover.visible = !classic && !windowsXpTheme;
-        this._classicHover.visible = enabled;
-        this._classicHover.opacity = 0;
-        const radius = this._settings.get_int(
-            CLASSIC_HIGHLIGHT_SETTINGS.borderRadius
-        ) * this._highlightRenderScale;
-        const pressed = this.actor.pressed || this.actor.checked;
-        const colorKey = pressed
-            ? CLASSIC_HIGHLIGHT_SETTINGS.pressedColor
-            : CLASSIC_HIGHLIGHT_SETTINGS.hoverColor;
-        this._classicHover.set_style(
-            `${customClassicHighlightColorStyle(
-                this._settings,
-                colorKey
-            )}border-radius: ${radius}px;`
-        );
-        setStylePseudoClass(this._classicHover, 'active', pressed);
-        const hovered = this.actor.hover ||
-            this.actor.has_style_pseudo_class('hover') ||
-            this.actor.has_style_pseudo_class('focus');
-        const hoverEnabled = this._settings.get_boolean(
-            CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled
-        );
-        this._hover.set_style(`border-radius: ${radius}px; border-width: ${this._highlightRenderScale}px;`);
-        this._hover.opacity = !hoverEnabled && (hovered || pressed) ? 0 : 255;
-        if (windowsXpTheme)
-            return;
-
-        const active = hoverEnabled && (hovered || pressed);
-        this._classicHover.opacity = active && classic ? 255 : 0;
+        syncTaskbarButtonHighlight({
+            settings: this._settings,
+            button: this.actor,
+            hover: this._hover,
+            classicHover: this._classicHover,
+            renderScale: this._highlightRenderScale,
+            disabled: this._settings.get_boolean('windows-xp-theme-enabled'),
+        });
     }
 
     _currentGIcon() {

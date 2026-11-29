@@ -96,7 +96,7 @@ export function createApplicationClickActionOptionsButton(settings) {
     );
 }
 
-export const ApplicationClickActionOptionsDialog = GObject.registerClass(
+export const ApplicationClickActionOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ApplicationClickActionOptionsDialog'},
 class ApplicationClickActionOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

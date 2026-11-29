@@ -1,3 +1,5 @@
 dist/
 schemas/gschemas.compiled
 *.shell-extension.zip
+config.bat
+node_modules
