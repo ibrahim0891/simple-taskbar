@@ -86,7 +86,7 @@ export function createClassicHighlightOptionsButton(settings) {
     );
 }
 
-export const ClassicHighlightOptionsDialog = GObject.registerClass(
+export const ClassicHighlightOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ClassicHighlightOptionsDialog'},
 class ClassicHighlightOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

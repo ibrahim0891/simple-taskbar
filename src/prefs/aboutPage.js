@@ -32,12 +32,13 @@ const CRYPTO_ADDRESSES = [
     },
 ];
 
-export function addAboutPage(window, extensionPath) {
-    const page = new Adw.PreferencesPage({
+export function addAboutPage(window, extensionPath, existingPage = null) {
+    const page = existingPage ?? new Adw.PreferencesPage({
         title: _('About'),
         icon_name: 'help-about-symbolic',
     });
-    window.add(page);
+    if (!existingPage)
+        window.add(page);
 
     addHero(page, extensionPath);
     addLinks(page, window);

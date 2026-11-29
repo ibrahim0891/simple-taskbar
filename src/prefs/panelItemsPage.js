@@ -704,11 +704,18 @@ export function addPanelItemsPage({
         subtitle: _('Show a Windows 11 search bar next to the Start button'),
     });
     widgetsGroup.add(searchBarRow);
+    const taskViewRow = createSwitchRow(settings, {
+        key: 'windows-11-task-view-visible',
+        title: _('Show Task View Button'),
+        subtitle: _('Show a Windows 11 Task View button next to the Start button or search bar'),
+    });
+    widgetsGroup.add(taskViewRow);
     const syncWeatherWidgetSensitivity = () => {
         const win11 = settings.get_boolean('windows-11-theme-enabled');
         const win10 = settings.get_boolean('windows-10-theme-enabled');
         weatherWidgetRow.sensitive = win11;
         searchBarRow.sensitive = win11 || win10;
+        taskViewRow.sensitive = win11;
     };
     connectSettings(
         settings,

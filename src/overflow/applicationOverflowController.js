@@ -47,7 +47,7 @@ import {closePopupMenu, togglePopupMenu} from '../popupMenuUtils.js';
 const POPUP_MARGIN = 32;
 const OVERFLOW_BUTTON_ANIMATION_TIME = 150;
 
-const ApplicationOverflowContainer = GObject.registerClass(
+const ApplicationOverflowContainer = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ApplicationOverflowContainer'},
 class ApplicationOverflowContainer extends St.BoxLayout {
     constructor(onMaximumSizeChanged) {
         super({

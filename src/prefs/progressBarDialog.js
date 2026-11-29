@@ -25,7 +25,7 @@ export function createProgressBarOptionsButton(settings) {
     );
 }
 
-export const ProgressBarOptionsDialog = GObject.registerClass(
+export const ProgressBarOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ProgressBarOptionsDialog'},
 class ProgressBarOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

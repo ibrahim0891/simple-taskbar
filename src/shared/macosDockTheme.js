@@ -68,4 +68,5 @@ export function applyMacosDockDefaults(settings) {
     settings.set_string('dock-position', 'bottom');
     settings.set_boolean('dock-show-locations', true);
     settings.set_boolean('dock-show-minimized-windows', true);
+    settings.set_boolean('grid-alt-tab-enabled', false);
 }

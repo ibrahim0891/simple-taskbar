@@ -137,6 +137,7 @@ export default class SimpleTaskbarExtension extends Extension {
             getConfiguredIconSize: () => this._applicationSettings.get_int('icon-size'),
             isAdaptive: () => panelIconSizeIsAdaptive(this._settings, this._core.taskbarController),
             syncVerticalItems: () => this._primaryPanelController.syncVerticalItems(),
+            afterIconSizeApply: () => this._primaryPanelController?.syncTaskViewAppearance(),
             syncPanelHeight: () => this._syncPanelHeight(),
             isPanelMenuOpen: () => this._folderMenuController.menuIsOpen ||
                 this._trayOverflowController.menuIsOpen ||
@@ -181,6 +182,7 @@ export default class SimpleTaskbarExtension extends Extension {
             this._settings
         );
         this._primaryPanelController = new PrimaryPanelController({
+            extensionDir: this.dir,
             settings: this._applicationSettings,
             panelHeight: this._panelHeight,
             core: this._core,
@@ -250,6 +252,7 @@ export default class SimpleTaskbarExtension extends Extension {
             correctSetting: key => this._panelModeController.correctSizingSetting(key),
             applyAppearance: () => {
                 this._core.applyAppearance();
+                this._primaryPanelController.syncTaskViewAppearance();
                 this._primaryPanelController.syncVerticalItems();
             },
             applyPanelHeight: () => this._applyPanelHeight(),
@@ -433,6 +436,7 @@ export default class SimpleTaskbarExtension extends Extension {
         if (this._settings.get_boolean('default-gnome-panel'))
             this._core.iconSizer.syncMaximum();
         this._core.applyAppearance();
+        this._primaryPanelController.syncTaskViewAppearance();
         this._primaryPanelController.syncVerticalItems();
         this._syncPanelHeight();
         this._primaryPanelController.updateTaskbarWidth();

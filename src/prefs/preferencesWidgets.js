@@ -75,7 +75,7 @@ function createPreferencesDialogContent(dialog, cleanup) {
     };
 }
 
-export const PreferencesOptionsDialog = GObject.registerClass(
+export const PreferencesOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_PreferencesOptionsDialog'},
 class PreferencesOptionsDialog extends Adw.Window {
     constructor({settings, parent, title, width, height, cleanup = null}) {
         super({

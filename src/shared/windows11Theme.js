@@ -49,6 +49,8 @@ export function applyWindows11ThemeDefaults(settings) {
     setBoolean(settings, 'windows-start-menu-enabled', true);
     setBoolean(settings, 'windows-11-weather-visible', true);
     setBoolean(settings, 'windows-11-search-bar-visible', true);
+    setBoolean(settings, 'windows-11-task-view-visible', true);
     setBoolean(settings, 'transparency-enabled', false);
     setBoolean(settings, 'activities-button-visible', false);
+    setBoolean(settings, 'grid-alt-tab-enabled', true);
 }

@@ -20,7 +20,7 @@ export function createFocusedAppOptionsButton(settings) {
     );
 }
 
-const FocusedAppOptionsDialog = GObject.registerClass(
+const FocusedAppOptionsDialog = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_FocusedAppOptionsDialog'},
 class FocusedAppOptionsDialog extends PreferencesOptionsDialog {
     constructor({settings, parent}) {
         super({

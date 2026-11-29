@@ -26,6 +26,11 @@ export class SettingsSearchController {
         this._dialog = null;
         this._dialogClosedId = 0;
         this._pendingResult = null;
+        this._beforeOpen = null;
+    }
+
+    setBeforeOpen(callback) {
+        this._beforeOpen = callback;
     }
 
     setPages(pages) {
@@ -55,6 +60,7 @@ export class SettingsSearchController {
         if (this._dialog)
             return;
 
+        this._beforeOpen?.();
         const entries = this._buildIndex();
         const search = new Gtk.SearchEntry({
             placeholder_text: _('Search all settings'),
@@ -299,6 +305,7 @@ export class SettingsSearchController {
         this._optionDialogs = null;
         this._pages = null;
         this._subpages = null;
+        this._beforeOpen = null;
         this._window = null;
     }
 }

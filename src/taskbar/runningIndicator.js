@@ -219,7 +219,7 @@ function drawKey(style, count, focused) {
     return `${style}:${count}`;
 }
 
-export const RunningIndicator = GObject.registerClass(
+export const RunningIndicator = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_RunningIndicator'},
 class RunningIndicator extends St.Widget {
     constructor(styleClass, radiusSource = null) {
         super({

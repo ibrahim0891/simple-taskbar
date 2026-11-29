@@ -74,7 +74,7 @@ function findStreamApp(stream, appSystem) {
     }) ?? null;
 }
 
-const ApplicationVolumeRow = GObject.registerClass(
+const ApplicationVolumeRow = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_ApplicationVolumeRow'},
 class ApplicationVolumeRow extends PopupMenu.PopupBaseMenuItem {
     constructor(stream, control, appSystem, maximumLevel) {
         super({
@@ -338,7 +338,7 @@ class ApplicationVolumeRow extends PopupMenu.PopupBaseMenuItem {
     }
 });
 
-const VolumeMixerToggle = GObject.registerClass(
+const VolumeMixerToggle = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_VolumeMixerToggle'},
 class VolumeMixerToggle extends QuickMenuToggle {
     constructor(control, appSystem, openSoundSettings) {
         super({
@@ -490,7 +490,7 @@ class VolumeMixerToggle extends QuickMenuToggle {
     }
 });
 
-const VolumeMixerIndicator = GObject.registerClass(
+const VolumeMixerIndicator = GObject.registerClass({GTypeName: 'SimpleTaskbarDev_VolumeMixerIndicator'},
 class VolumeMixerIndicator extends SystemIndicator {
     constructor(control, appSystem, openSoundSettings) {
         super();
