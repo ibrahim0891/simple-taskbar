@@ -3503,110 +3503,147 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
 
 /* Windows 10 Timeline Overlay */
 .simple-taskbar-win10-timeline-backdrop {
-    background-color: rgba(16, 18, 24, 0.78);
+    background-color: rgba(14, 17, 24, 0.84);
 }
 
 .simple-taskbar-win10-timeline-shell {
-    padding: 28px 40px 36px 40px;
-    spacing: 22px;
+    padding: 28px 32px 32px 48px;
+    spacing: 24px;
+}
+
+.simple-taskbar-win10-timeline-body {
+    spacing: 20px;
+}
+
+.simple-taskbar-win10-timeline-rail {
+    padding-top: 4px;
+    spacing: 0px;
+}
+
+.simple-taskbar-win10-timeline-rail-top {
+    spacing: 10px;
+}
+
+.simple-taskbar-win10-timeline-rail-now {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.simple-taskbar-win10-timeline-rail-node {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    background-color: transparent;
+}
+
+.simple-taskbar-win10-timeline-rail-track-wrap {
+    padding-right: 5px;
+}
+
+.simple-taskbar-win10-timeline-rail-track {
+    width: 1px;
+    background-color: rgba(255, 255, 255, 0.4);
 }
 
 .simple-taskbar-win10-timeline-desktops {
     spacing: 10px;
 }
 
-.simple-taskbar-win10-desktop-pill,
-.simple-taskbar-win10-desktop-add {
-    padding: 8px 16px;
-    border-radius: 4px;
-    font-size: 13px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.88);
+.simple-taskbar-win10-desktop-pill {
+    padding: 4px 8px 4px 12px;
+    border-radius: 2px;
     background-color: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    spacing: 6px;
 }
 
-.simple-taskbar-win10-desktop-pill:hover,
-.simple-taskbar-win10-desktop-add:hover {
-    background-color: rgba(255, 255, 255, 0.18);
+.simple-taskbar-win10-desktop-pill:hover {
+    background-color: rgba(255, 255, 255, 0.16);
     border-color: rgba(255, 255, 255, 0.35);
 }
 
 .simple-taskbar-win10-desktop-pill.active {
-    background-color: rgba(0, 120, 215, 0.48);
-    border-color: rgba(96, 180, 255, 0.85);
+    background-color: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.65);
+}
+
+.simple-taskbar-win10-desktop-label-btn {
+    font-size: 13px;
+    font-weight: 400;
+    color: #ffffff;
+    padding: 2px 0;
+}
+
+.simple-taskbar-win10-desktop-close {
+    padding: 2px 4px;
+    border-radius: 2px;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.simple-taskbar-win10-desktop-close:hover {
+    background-color: #c42b1c;
     color: #ffffff;
 }
 
-.simple-taskbar-win10-timeline-body {
-    spacing: 24px;
+.simple-taskbar-win10-desktop-add {
+    padding: 6px 12px;
+    border-radius: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.92);
+    background-color: transparent;
+    border: 1px solid transparent;
 }
 
-.simple-taskbar-win10-timeline-sections {
-    spacing: 28px;
-    padding-right: 16px;
-}
-
-.simple-taskbar-win10-timeline-section {
-    spacing: 12px;
-}
-
-.simple-taskbar-win10-timeline-heading {
-    font-size: 18px;
-    font-weight: 600;
+.simple-taskbar-win10-desktop-add:hover,
+.simple-taskbar-win10-desktop-add:focus {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
     color: #ffffff;
 }
 
 .simple-taskbar-win10-timeline-empty {
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.65);
-    padding: 12px 0;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.72);
+    padding: 16px 0;
 }
 
 .simple-taskbar-win10-timeline-grid {
-    spacing: 14px;
+    spacing: 24px;
 }
 
 .simple-taskbar-win10-timeline-row {
-    spacing: 14px;
+    spacing: 22px;
 }
 
 .simple-taskbar-win10-timeline-card {
-    background-color: rgba(34, 38, 46, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 4px;
-    padding: 8px;
-}
-
-.simple-taskbar-win10-timeline-card:hover,
-.simple-taskbar-win10-timeline-card:focus {
-    background-color: rgba(52, 58, 70, 0.92);
-    border-color: rgba(255, 255, 255, 0.45);
+    background-color: transparent;
+    border: none;
+    padding: 0;
 }
 
 .simple-taskbar-win10-timeline-card-inner {
-    spacing: 8px;
+    spacing: 6px;
 }
 
 .simple-taskbar-win10-timeline-card-header {
     spacing: 8px;
+    padding: 0 2px;
 }
 
 .simple-taskbar-win10-timeline-card-title {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 400;
     color: #ffffff;
-}
-
-.simple-taskbar-win10-timeline-card-meta {
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 .simple-taskbar-win10-timeline-close {
-    padding: 2px 4px;
+    padding: 3px 5px;
     border-radius: 2px;
-    color: rgba(255, 255, 255, 0.78);
+    color: rgba(255, 255, 255, 0.85);
 }
 
 .simple-taskbar-win10-timeline-close:hover {
@@ -3615,38 +3652,12 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
 }
 
 .simple-taskbar-win10-timeline-preview {
-    background-color: rgba(0, 0, 0, 0.25);
-    border-radius: 2px;
+    background-color: transparent;
+    border: 2px solid transparent;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
-.simple-taskbar-win10-timeline-recent-body {
-    spacing: 12px;
-    padding: 6px 4px;
-}
-
-.simple-taskbar-win10-timeline-recent-title {
-    font-size: 13px;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.94);
-}
-
-.simple-taskbar-win10-timeline-rail {
-    width: 140px;
-    padding: 8px 0 8px 14px;
-    border-left: 2px solid rgba(255, 255, 255, 0.22);
-    spacing: 8px;
-}
-
-.simple-taskbar-win10-timeline-rail-item {
-    padding: 6px 10px;
-    border-radius: 3px;
-    font-size: 12px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.78);
-}
-
-.simple-taskbar-win10-timeline-rail-item:hover,
-.simple-taskbar-win10-timeline-rail-item:focus {
-    background-color: rgba(255, 255, 255, 0.14);
-    color: #ffffff;
+.simple-taskbar-win10-timeline-card:hover .simple-taskbar-win10-timeline-preview,
+.simple-taskbar-win10-timeline-card:focus .simple-taskbar-win10-timeline-preview {
+    border-color: rgba(255, 255, 255, 0.88);
 }

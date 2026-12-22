@@ -495,6 +495,10 @@ function restorePanelModeSettings(settings, mode) {
         const axisValues = settings.get_value(profile.settings).deepUnpack();
         restoreSettingValue(settings, 'dock-min-icon-size', axisValues['dock-min-icon-size']);
     }
+    if ((mode === PANEL_MODE_WINDOWS_10 || mode === PANEL_MODE_WINDOWS_11) &&
+        values['grid-alt-tab-enabled'] === undefined) {
+        setBoolean(settings, 'grid-alt-tab-enabled', true);
+    }
     return true;
 }
 

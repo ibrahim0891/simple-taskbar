@@ -2,8 +2,6 @@
 // Copyright (C) 2026 sultech
 
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
@@ -12,101 +10,27 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const MAX_RECENT_ITEMS = 36;
-const MAX_COLUMNS = 4;
-const CARD_WIDTH = 248;
-const PREVIEW_HEIGHT = 140;
-const CARD_GAP = 16;
+const PREVIEW_HEIGHT = 200;
+const MAX_THUMB_WIDTH = 440;
+const MIN_CARD_WIDTH = 130;
+const HORIZONTAL_PADDING = 160;
+const CARD_GAP = 22;
 
-function formatRelativeTime(timestampSec) {
-    const dt = GLib.DateTime.new_from_unix_local(timestampSec);
-    return dt ? dt.format('%H:%M') : '';
-}
+function getWindowThumbnailSize(window) {
+    const source = window.get_compositor_private();
+    if (!source)
+        return {source: null, width: 240, height: PREVIEW_HEIGHT};
 
-function timelineBucketForTimestamp(timestampSec, nowSec) {
-    const dt = GLib.DateTime.new_from_unix_local(timestampSec);
-    const now = GLib.DateTime.new_from_unix_local(nowSec);
-    if (!dt || !now)
-        return _('Earlier');
+    const [sw, sh] = source.get_size();
+    if (sw <= 0 || sh <= 0)
+        return {source, width: 240, height: PREVIEW_HEIGHT};
 
-    const [y, m, d] = [dt.get_year(), dt.get_month(), dt.get_day_of_month()];
-    const [ny, nm, nd] = [now.get_year(), now.get_month(), now.get_day_of_month()];
-    if (y === ny && m === nm && d === nd)
-        return _('Earlier Today');
-
-    const yesterday = now.add_days(-1);
-    if (
-        yesterday &&
-        y === yesterday.get_year() &&
-        m === yesterday.get_month() &&
-        d === yesterday.get_day_of_month()
-    )
-        return _('Yesterday');
-
-    return _('Earlier');
-}
-
-function readRecentActivityGroups() {
-    const path = GLib.build_filenamev([GLib.get_user_data_dir(), 'recently-used.xbel']);
-    const bookmarkFile = new GLib.BookmarkFile();
-    try {
-        bookmarkFile.load_from_file(path);
-    } catch {
-        return [];
-    }
-
-    const uris = bookmarkFile.get_uris();
-    const entries = [];
-    for (const uri of uris) {
-        try {
-            const modified = bookmarkFile.get_modified_date_time(uri);
-            const timestampSec = modified ? modified.to_unix() : 0;
-            const mimeType = bookmarkFile.get_mime_type(uri) || 'application/octet-stream';
-            const apps = bookmarkFile.get_applications(uri);
-            const appName = apps?.length ? apps[0] : '';
-            const basename = GLib.path_get_basename(
-                GLib.filename_from_uri(uri)[0] || uri
-            );
-            entries.push({
-                uri,
-                title: basename || uri,
-                mimeType,
-                appName,
-                timestampSec,
-            });
-        } catch {
-            // Skip malformed bookmark entries.
-        }
-    }
-
-    entries.sort((a, b) => b.timestampSec - a.timestampSec);
-    const trimmed = entries.slice(0, MAX_RECENT_ITEMS);
-    const nowSec = Math.floor(Date.now() / 1000);
-    const groups = new Map();
-    for (const entry of trimmed) {
-        const label = timelineBucketForTimestamp(entry.timestampSec, nowSec);
-        if (!groups.has(label))
-            groups.set(label, []);
-        groups.get(label).push(entry);
-    }
-
-    return [...groups.entries()].map(([label, items]) => ({label, items}));
-}
-
-function buildGridRows(widgets, columns = MAX_COLUMNS) {
-    const container = new St.BoxLayout({
-        style_class: 'simple-taskbar-win10-timeline-grid',
-        orientation: Clutter.Orientation.VERTICAL,
-    });
-    for (let i = 0; i < widgets.length; i += columns) {
-        const row = new St.BoxLayout({
-            style_class: 'simple-taskbar-win10-timeline-row',
-        });
-        for (const widget of widgets.slice(i, i + columns))
-            row.add_child(widget);
-        container.add_child(row);
-    }
-    return container;
+    const scale = Math.min(MAX_THUMB_WIDTH / sw, PREVIEW_HEIGHT / sh);
+    return {
+        source,
+        width: Math.max(1, Math.round(sw * scale)),
+        height: Math.max(1, Math.round(sh * scale)),
+    };
 }
 
 export class Windows10TimelineOverlay {
@@ -115,10 +39,10 @@ export class Windows10TimelineOverlay {
         this._overlay = null;
         this._modalGrab = null;
         this._scrollView = null;
-        this._sectionsBox = null;
+        this._windowsBox = null;
         this._desktopsBar = null;
-        this._railBox = null;
-        this._sectionActors = new Map();
+        this._availableWidth = 960;
+        this._trackedWindows = [];
     }
 
     get visible() {
@@ -137,19 +61,29 @@ export class Windows10TimelineOverlay {
             return;
 
         const monitor = Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
+        const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor.index) ?? monitor;
+        this._availableWidth = Math.max(320, workArea.width - HORIZONTAL_PADDING);
+
         this._overlay = new St.Widget({
             style_class: 'simple-taskbar-win10-timeline-backdrop',
             reactive: true,
             can_focus: true,
             layout_manager: new Clutter.BinLayout(),
-            x: monitor.x,
-            y: monitor.y,
-            width: monitor.width,
-            height: monitor.height,
+            x: workArea.x,
+            y: workArea.y,
+            width: workArea.width,
+            height: workArea.height,
         });
 
         this._overlay.connect('button-press-event', (_actor, event) => {
-            if (event.get_source() === this._overlay) {
+            const [px, py] = event.get_coords();
+            const outsideOverlay =
+                px < workArea.x ||
+                px > workArea.x + workArea.width ||
+                py < workArea.y ||
+                py > workArea.y + workArea.height;
+
+            if (outsideOverlay || event.get_source() === this._overlay) {
                 this.close();
                 return Clutter.EVENT_STOP;
             }
@@ -190,21 +124,15 @@ export class Windows10TimelineOverlay {
             x_expand: true,
             y_expand: true,
         });
-        this._sectionsBox = new St.BoxLayout({
-            style_class: 'simple-taskbar-win10-timeline-sections',
+        this._windowsBox = new St.BoxLayout({
+            style_class: 'simple-taskbar-win10-timeline-grid',
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
         });
-        this._scrollView.set_child(this._sectionsBox);
-
-        this._railBox = new St.BoxLayout({
-            style_class: 'simple-taskbar-win10-timeline-rail',
-            orientation: Clutter.Orientation.VERTICAL,
-            y_align: Clutter.ActorAlign.START,
-        });
+        this._scrollView.set_child(this._windowsBox);
 
         body.add_child(this._scrollView);
-        body.add_child(this._railBox);
+        body.add_child(this._createInactiveProgressRail());
         shell.add_child(body);
         this._overlay.add_child(shell);
 
@@ -215,7 +143,7 @@ export class Windows10TimelineOverlay {
         this._overlay.grab_key_focus();
 
         this._renderDesktops();
-        this._renderTimeline();
+        this._renderWindows();
         this._onVisibilityChanged?.(true);
     }
 
@@ -223,23 +151,67 @@ export class Windows10TimelineOverlay {
         if (!this._overlay)
             return;
 
+        this._clearTrackedWindows();
         if (this._modalGrab) {
             Main.popModal(this._modalGrab);
             this._modalGrab = null;
         }
-        this._sectionActors.clear();
         this._overlay.destroy();
         this._overlay = null;
         this._scrollView = null;
-        this._sectionsBox = null;
+        this._windowsBox = null;
         this._desktopsBar = null;
-        this._railBox = null;
         this._onVisibilityChanged?.(false);
     }
 
     destroy() {
         this.close();
         this._onVisibilityChanged = null;
+    }
+
+    _clearTrackedWindows() {
+        for (const window of this._trackedWindows)
+            window.disconnectObject(this);
+        this._trackedWindows = [];
+    }
+
+    _createInactiveProgressRail() {
+        const rail = new St.BoxLayout({
+            style_class: 'simple-taskbar-win10-timeline-rail',
+            orientation: Clutter.Orientation.VERTICAL,
+            reactive: false,
+            y_expand: true,
+        });
+
+        const topRow = new St.BoxLayout({
+            style_class: 'simple-taskbar-win10-timeline-rail-top',
+            y_align: Clutter.ActorAlign.CENTER,
+            reactive: false,
+        });
+        topRow.add_child(new St.Label({
+            style_class: 'simple-taskbar-win10-timeline-rail-now',
+            text: _('Now'),
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        topRow.add_child(new St.Widget({
+            style_class: 'simple-taskbar-win10-timeline-rail-node',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+
+        const trackWrap = new St.BoxLayout({
+            style_class: 'simple-taskbar-win10-timeline-rail-track-wrap',
+            x_align: Clutter.ActorAlign.END,
+            y_expand: true,
+            reactive: false,
+        });
+        trackWrap.add_child(new St.Widget({
+            style_class: 'simple-taskbar-win10-timeline-rail-track',
+            y_expand: true,
+        }));
+
+        rail.add_child(topRow);
+        rail.add_child(trackWrap);
+        return rail;
     }
 
     _renderDesktops() {
@@ -251,24 +223,48 @@ export class Windows10TimelineOverlay {
         const activeIndex = workspaceManager.get_active_workspace_index();
         const count = workspaceManager.get_n_workspaces();
 
-        for (let i = 0; i < count; i++) {
-            const workspace = workspaceManager.get_workspace_by_index(i);
-            const isActive = i === activeIndex;
-            const button = new St.Button({
-                style_class: isActive
-                    ? 'simple-taskbar-win10-desktop-pill active'
-                    : 'simple-taskbar-win10-desktop-pill',
-                label: _('Desktop %d').format(i + 1),
-                reactive: true,
-                can_focus: true,
-                track_hover: true,
-            });
-            button.connect('clicked', () => {
-                workspace.activate(global.get_current_time());
-                this._renderDesktops();
-                this._renderTimeline();
-            });
-            this._desktopsBar.add_child(button);
+        if (count > 1) {
+            for (let i = 0; i < count; i++) {
+                const workspace = workspaceManager.get_workspace_by_index(i);
+                const isActive = i === activeIndex;
+
+                const pill = new St.BoxLayout({
+                    style_class: isActive
+                        ? 'simple-taskbar-win10-desktop-pill active'
+                        : 'simple-taskbar-win10-desktop-pill',
+                    y_align: Clutter.ActorAlign.CENTER,
+                });
+
+                const switchBtn = new St.Button({
+                    style_class: 'simple-taskbar-win10-desktop-label-btn',
+                    label: _('Desktop %d').format(i + 1),
+                    reactive: true,
+                    can_focus: true,
+                    track_hover: true,
+                });
+                switchBtn.connect('clicked', () => {
+                    workspace.activate(global.get_current_time());
+                    this._renderDesktops();
+                    this._renderWindows();
+                });
+
+                const closeBtn = new St.Button({
+                    style_class: 'simple-taskbar-win10-desktop-close',
+                    child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 12}),
+                    reactive: true,
+                    can_focus: false,
+                    track_hover: true,
+                });
+                closeBtn.connect('clicked', () => {
+                    workspaceManager.remove_workspace(workspace, global.get_current_time());
+                    this._renderDesktops();
+                    this._renderWindows();
+                });
+
+                pill.add_child(switchBtn);
+                pill.add_child(closeBtn);
+                this._desktopsBar.add_child(pill);
+            }
         }
 
         const addButton = new St.Button({
@@ -281,100 +277,83 @@ export class Windows10TimelineOverlay {
         addButton.connect('clicked', () => {
             workspaceManager.append_new_workspace(true, global.get_current_time());
             this._renderDesktops();
-            this._renderTimeline();
+            this._renderWindows();
         });
         this._desktopsBar.add_child(addButton);
     }
 
-    _renderTimeline() {
-        if (!this._sectionsBox || !this._railBox)
+    _renderWindows() {
+        if (!this._windowsBox)
             return;
-        this._sectionsBox.destroy_all_children();
-        this._railBox.destroy_all_children();
-        this._sectionActors.clear();
 
-        const sections = [];
+        this._clearTrackedWindows();
+        this._windowsBox.destroy_all_children();
+
         const activeWorkspace = global.workspace_manager.get_active_workspace();
         const openWindows = global.display
             .get_tab_list(Meta.TabList.NORMAL_ALL, activeWorkspace)
             .filter(w => !w.skip_taskbar);
 
-        const nowLabel = _('Now');
-        const nowCards = openWindows.map(w => this._createWindowCard(w));
-        sections.push({
-            label: nowLabel,
-            content: nowCards.length > 0
-                ? buildGridRows(nowCards)
-                : new St.Label({
-                    style_class: 'simple-taskbar-win10-timeline-empty',
-                    text: _('No open windows on this desktop'),
-                }),
-        });
-
-        for (const group of readRecentActivityGroups()) {
-            const cards = group.items.map(item => this._createRecentCard(item));
-            sections.push({
-                label: group.label,
-                content: buildGridRows(cards),
-            });
-        }
-
-        for (const section of sections) {
-            const sectionBox = new St.BoxLayout({
-                style_class: 'simple-taskbar-win10-timeline-section',
-                orientation: Clutter.Orientation.VERTICAL,
-            });
-            const heading = new St.Label({
-                style_class: 'simple-taskbar-win10-timeline-heading',
-                text: section.label,
-            });
-            sectionBox.add_child(heading);
-            sectionBox.add_child(section.content);
-            this._sectionsBox.add_child(sectionBox);
-            this._sectionActors.set(section.label, sectionBox);
-
-            const railItem = new St.Button({
-                style_class: 'simple-taskbar-win10-timeline-rail-item',
-                label: section.label,
-                reactive: true,
-                can_focus: true,
-                track_hover: true,
-                x_align: Clutter.ActorAlign.START,
-            });
-            railItem.connect('clicked', () => this._scrollToSection(section.label));
-            this._railBox.add_child(railItem);
-        }
-    }
-
-    _scrollToSection(label) {
-        const actor = this._sectionActors.get(label);
-        const adjustment = this._scrollView?.vadjustment;
-        if (!actor || !adjustment)
+        if (openWindows.length === 0) {
+            this._windowsBox.add_child(new St.Label({
+                style_class: 'simple-taskbar-win10-timeline-empty',
+                text: _('No open windows on this desktop'),
+            }));
             return;
-        adjustment.value = Math.max(0, actor.y);
+        }
+
+        let currentRow = new St.BoxLayout({
+            style_class: 'simple-taskbar-win10-timeline-row',
+        });
+        let currentRowWidth = 0;
+
+        for (const window of openWindows) {
+            window.connectObject('unmanaged', () => this._renderWindows(), this);
+            this._trackedWindows.push(window);
+
+            const {card, width} = this._createWindowCard(window);
+            if (currentRowWidth > 0 && currentRowWidth + CARD_GAP + width > this._availableWidth) {
+                this._windowsBox.add_child(currentRow);
+                currentRow = new St.BoxLayout({
+                    style_class: 'simple-taskbar-win10-timeline-row',
+                });
+                currentRowWidth = 0;
+            }
+            if (currentRowWidth > 0)
+                currentRowWidth += CARD_GAP;
+            currentRowWidth += width;
+            currentRow.add_child(card);
+        }
+
+        if (currentRow.get_n_children() > 0)
+            this._windowsBox.add_child(currentRow);
     }
 
     _createWindowCard(window) {
         const tracker = Shell.WindowTracker.get_default();
         const app = tracker.get_window_app(window);
         const title = window.get_title() || app?.get_name() || _('Window');
+        const thumb = getWindowThumbnailSize(window);
+        const cardWidth = Math.max(MIN_CARD_WIDTH, thumb.width);
 
         const card = new St.Button({
             style_class: 'simple-taskbar-win10-timeline-card',
             reactive: true,
             can_focus: true,
             track_hover: true,
-            width: CARD_WIDTH,
+            width: cardWidth,
         });
 
         const box = new St.BoxLayout({
             style_class: 'simple-taskbar-win10-timeline-card-inner',
             orientation: Clutter.Orientation.VERTICAL,
+            width: cardWidth,
         });
 
         const header = new St.BoxLayout({
             style_class: 'simple-taskbar-win10-timeline-card-header',
             y_align: Clutter.ActorAlign.CENTER,
+            width: cardWidth,
         });
         const icon = app
             ? app.create_icon_texture(16)
@@ -394,12 +373,20 @@ export class Windows10TimelineOverlay {
             reactive: true,
             can_focus: false,
             track_hover: true,
+            opacity: 0,
         });
         closeBtn.connect('clicked', () => {
             if (window.can_close())
                 window.delete(global.get_current_time());
-            this._renderTimeline();
         });
+
+        const syncCloseVisibility = () => {
+            closeBtn.opacity = (card.hover || card.has_key_focus() || closeBtn.hover) ? 255 : 0;
+        };
+        card.connect('notify::hover', syncCloseVisibility);
+        card.connect('key-focus-in', syncCloseVisibility);
+        card.connect('key-focus-out', syncCloseVisibility);
+        closeBtn.connect('notify::hover', syncCloseVisibility);
 
         header.add_child(icon);
         header.add_child(titleLabel);
@@ -409,24 +396,18 @@ export class Windows10TimelineOverlay {
             style_class: 'simple-taskbar-win10-timeline-preview',
             layout_manager: new Clutter.BinLayout(),
             clip_to_allocation: true,
-            width: CARD_WIDTH - 16,
-            height: PREVIEW_HEIGHT,
+            width: thumb.width,
+            height: thumb.height,
+            x_align: Clutter.ActorAlign.CENTER,
         });
-        const source = window.get_compositor_private();
-        if (source) {
-            const [sw, sh] = source.get_size();
-            if (sw > 0 && sh > 0) {
-                const scale = Math.min((CARD_WIDTH - 16) / sw, PREVIEW_HEIGHT / sh);
-                preview.add_child(new Clutter.Clone({
-                    source,
-                    width: Math.max(1, Math.round(sw * scale)),
-                    height: Math.max(1, Math.round(sh * scale)),
-                    x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.CENTER,
-                    x_expand: true,
-                    y_expand: true,
-                }));
-            }
+        if (thumb.source) {
+            preview.add_child(new Clutter.Clone({
+                source: thumb.source,
+                width: thumb.width,
+                height: thumb.height,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
         }
 
         box.add_child(header);
@@ -436,76 +417,6 @@ export class Windows10TimelineOverlay {
             this.close();
             Main.activateWindow(window);
         });
-        return card;
-    }
-
-    _createRecentCard(item) {
-        const card = new St.Button({
-            style_class: 'simple-taskbar-win10-timeline-card recent',
-            reactive: true,
-            can_focus: true,
-            track_hover: true,
-            width: CARD_WIDTH,
-        });
-
-        const box = new St.BoxLayout({
-            style_class: 'simple-taskbar-win10-timeline-card-inner',
-            orientation: Clutter.Orientation.VERTICAL,
-        });
-
-        const header = new St.BoxLayout({
-            style_class: 'simple-taskbar-win10-timeline-card-header',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const gicon = Gio.content_type_get_icon(item.mimeType);
-        const icon = new St.Icon({gicon, icon_size: 16});
-        const subtext = item.appName
-            ? `${item.appName} · ${formatRelativeTime(item.timestampSec)}`
-            : formatRelativeTime(item.timestampSec);
-        const metaLabel = new St.Label({
-            style_class: 'simple-taskbar-win10-timeline-card-meta',
-            text: subtext,
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        metaLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        metaLabel.clutter_text.single_line_mode = true;
-        header.add_child(icon);
-        header.add_child(metaLabel);
-
-        const body = new St.BoxLayout({
-            style_class: 'simple-taskbar-win10-timeline-recent-body',
-            y_align: Clutter.ActorAlign.CENTER,
-            height: 76,
-        });
-        const bigIcon = new St.Icon({
-            gicon,
-            icon_size: 36,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const nameLabel = new St.Label({
-            style_class: 'simple-taskbar-win10-timeline-recent-title',
-            text: item.title,
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        nameLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        nameLabel.clutter_text.line_wrap = true;
-
-        body.add_child(bigIcon);
-        body.add_child(nameLabel);
-        box.add_child(header);
-        box.add_child(body);
-        card.set_child(box);
-
-        card.connect('clicked', () => {
-            this.close();
-            try {
-                Gio.AppInfo.launch_default_for_uri(item.uri, null);
-            } catch {
-                // Ignore unlaunchable URIs.
-            }
-        });
-        return card;
+        return {card, width: cardWidth};
     }
 }
