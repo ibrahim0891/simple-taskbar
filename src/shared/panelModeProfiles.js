@@ -160,6 +160,7 @@ export const PANEL_AXIS_PROFILE_ENABLED_KEYS = Object.freeze({
 });
 
 const DEFAULT_TASKBAR_ICON_SPACING = 6;
+const SUBTLE_SCREEN_INDICATORS_KEY = 'subtle-screen-indicators';
 
 const PANEL_AXIS_HORIZONTAL = 'horizontal';
 const PANEL_AXIS_VERTICAL = 'vertical';
@@ -241,6 +242,7 @@ const MODE_SETTING_KEYS = new Set([
     ...Object.values(DOCK_AUTO_HIDE_SETTINGS),
     'dock-dodge-windows-enabled',
     'dock-dodge-windows-mode',
+    'dock-stop-windows-enabled',
     'dock-dodge-pointer-reveal-enabled',
     'dock-edge-reveal-enabled',
     'dock-hide-dash-enabled',
@@ -299,6 +301,7 @@ const MODE_SETTING_KEYS = new Set([
     'start-menu-pinned-apps',
     'start-menu-tile-sizes',
     'clock-date-order',
+    'clock-date-separator',
     'hot-edge-overview-enabled',
     'hot-edge-pressure-threshold',
     'hot-edge-animation-enabled',
@@ -313,6 +316,8 @@ const MODE_SETTING_KEYS = new Set([
     'app-grid-layout',
     'app-grid-columns',
     'app-grid-rows',
+    'app-grid-sort-alphabetically',
+    'app-grid-folders-enabled',
     'nautilus-places-enabled',
     'super-e-file-manager-enabled',
     'super-e-file-manager-hotkey',
@@ -649,6 +654,7 @@ function applyDefaultPanelSettings(settings) {
     settings.set_boolean('show-desktop-button-visible', false);
     settings.set_boolean('hide-dash-enabled', false);
     settings.set_boolean('launch-to-desktop-enabled', false);
+    settings.set_boolean(SUBTLE_SCREEN_INDICATORS_KEY, false);
 }
 
 function applyInitialPanelModeSettings(settings, mode) {
@@ -760,6 +766,27 @@ export function initializePanelModeProfiles(settings) {
     settings.set_string('active-panel-mode', mode);
     settings.set_boolean('panel-mode-profiles-initialized', true);
     initializePanelAxisProfiles(settings);
+}
+
+export function migrateSubtleScreenIndicators(settings) {
+    for (const profile of [
+        PROFILE_KEYS.get(PANEL_MODE_DEFAULT),
+        PROFILE_KEYS.get(PANEL_MODE_MACOS_DOCK),
+        axisProfile(PANEL_MODE_DEFAULT, PANEL_AXIS_HORIZONTAL),
+        axisProfile(PANEL_MODE_DEFAULT, PANEL_AXIS_VERTICAL),
+    ]) {
+        if (!settings.get_boolean(profile.saved))
+            continue;
+        const values = settings.get_value(profile.settings).deepUnpack();
+        if (values[SUBTLE_SCREEN_INDICATORS_KEY])
+            continue;
+        values[SUBTLE_SCREEN_INDICATORS_KEY] = new GLib.Variant('b', false);
+        settings.set_value(profile.settings, new GLib.Variant('a{sv}', values));
+    }
+    const mode = settings.get_string('active-panel-mode');
+    if ((mode === PANEL_MODE_DEFAULT || mode === PANEL_MODE_MACOS_DOCK) &&
+        !settings.get_user_value(SUBTLE_SCREEN_INDICATORS_KEY))
+        settings.set_boolean(SUBTLE_SCREEN_INDICATORS_KEY, false);
 }
 
 export function clearInterruptedProfileTransition(settings) {

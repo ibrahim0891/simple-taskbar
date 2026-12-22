@@ -7,7 +7,7 @@ import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {CLICK_ACTION} from '../shared/interactionActions.js';
-import {sortWindowsByRecentUse, taskbarFocusWindow} from './taskbarItemWindows.js';
+import {sortWindowsByCreation, sortWindowsByRecentUse, taskbarFocusWindow} from './taskbarItemWindows.js';
 
 const CYCLE_MEMORY_TIME = 3000;
 
@@ -243,9 +243,7 @@ export class TaskbarWindowController {
         if (windows.length === 0)
             return;
 
-        windows.sort((a, b) =>
-            a.get_stable_sequence() - b.get_stable_sequence()
-        );
+        sortWindowsByCreation(windows);
         let index = windows.indexOf(taskbarFocusWindow());
         if (index < 0)
             index = windows.indexOf(item._taskbarWindow);
@@ -277,9 +275,7 @@ export class TaskbarWindowController {
         if (windows.length === 0)
             return false;
 
-        windows.sort((a, b) =>
-            a.get_stable_sequence() - b.get_stable_sequence()
-        );
+        sortWindowsByCreation(windows);
         const focusWindow = taskbarFocusWindow();
         let index = windows.indexOf(focusWindow);
         if (index < 0)

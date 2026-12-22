@@ -7,14 +7,16 @@ import {extensionEnabled} from '../shared/settingsUtils.js';
 
 import {
     BLUR_MY_SHELL_UUID,
+    blurMyShellBackgroundOnProximity,
     blurMyShellHasKey,
+    blurMyShellOverridesPanelBackground,
     getBlurMyShellChildSettings,
     getBlurMyShellSettings,
 } from '../shared/blurMyShellUtils.js';
 
 const GNOME_SHELL_SCHEMA = 'org.gnome.shell';
 
-export function createBlurMyShellState(connectSettings) {
+export function createBlurMyShellState(settings, connectSettings) {
     const shellSettings = new Gio.Settings({
         schema_id: GNOME_SHELL_SCHEMA,
     });
@@ -38,19 +40,29 @@ export function createBlurMyShellState(connectSettings) {
     }
     const blurMyShellExtensionEnabled = () =>
         extensionEnabled(shellSettings, BLUR_MY_SHELL_UUID);
-    const blurMyShellBlurEnabled = settings => {
-        if (!settings ||
-            !blurMyShellHasKey(settings, 'blur') ||
+    const blurMyShellBlurEnabled = blurSettings => {
+        if (!blurSettings ||
+            !blurMyShellHasKey(blurSettings, 'blur') ||
             !blurMyShellExtensionEnabled())
             return false;
-        return settings.get_boolean('blur');
+        return blurSettings.get_boolean('blur');
     };
     const blurMyShellPanelBlurEnabled = () =>
         blurMyShellBlurEnabled(blurMyShellPanelSettings);
+    const blurMyShellPanelColorBlocked = () =>
+        blurMyShellPanelBlurEnabled() && blurMyShellOverridesPanelBackground(blurMyShellPanelSettings) &&
+        !blurMyShellBackgroundOnProximity(blurMyShellPanelSettings);
     const blurMyShellPopupBlurEnabled = () =>
         blurMyShellBlurEnabled(blurMyShellPopupSettings);
     const blurMyShellDockBlurEnabled = () =>
         blurMyShellBlurEnabled(blurMyShellDockSettings);
+    const dockBlurAvailable = () => {
+        const mode = settings.get_string('blur-my-shell-dock-mode');
+        if (mode === 'dock')
+            return blurMyShellDockBlurEnabled();
+        return mode === 'panel' && blurMyShellPanelBlurEnabled();
+    };
+    const dockBlurActive = () => settings.get_boolean('dock-panel-blur-enabled') && dockBlurAvailable();
     let syncPanelTransparencyControls = () => {};
     let syncCustomPanelColorControls = () => {};
     let syncDockTransparencyControls = () => {};
@@ -76,6 +88,10 @@ export function createBlurMyShellState(connectSettings) {
             );
         }
     }
+    for (const key of ['override-background', 'override-background-dynamically', 'override-background-dynamically-mode']) {
+        if (blurMyShellHasKey(blurMyShellPanelSettings, key))
+            connectSettings(blurMyShellPanelSettings, `changed::${key}`, syncBlurMyShellTransparencyState);
+    }
     for (const key of [
         'enabled-extensions',
         'disabled-extensions',
@@ -89,8 +105,10 @@ export function createBlurMyShellState(connectSettings) {
 
     return {
         blurMyShellPanelBlurEnabled,
+        blurMyShellPanelColorBlocked,
         blurMyShellPopupBlurEnabled,
-        blurMyShellDockBlurEnabled,
+        dockBlurAvailable,
+        dockBlurActive,
         setStartMenuSync(syncTransparency) {
             syncStartMenuTransparencyControl = syncTransparency;
         },

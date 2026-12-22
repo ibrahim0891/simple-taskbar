@@ -7,7 +7,6 @@ import Shell from 'gi://Shell';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
-import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 import {cachedPanelApplicationSettings} from './src/shared/defaultPanelWindowSettings.js';
 import {panelApplicationsEnabled} from './src/shared/panelApplicationVisibility.js';
@@ -28,6 +27,7 @@ import {PrimaryPanelController} from './src/panel/primaryPanelController.js';
 import {SecondaryPanelManager} from './src/secondaryPanel/secondaryPanelManager.js';
 import {DockPanelManager} from './src/dock/dockPanelManager.js';
 import {NotificationBannerController} from './src/integration/notificationBannerController.js';
+import {WindowEdgeController} from './src/integration/windowEdgeController.js';
 import {QuickSettingsIntegrations} from './src/integration/quickSettingsIntegrations.js';
 import {
     ShowDesktopButtonController,
@@ -52,6 +52,7 @@ import {AppGridLayout} from './src/integration/appGridLayout.js';
 import {hidePanelBlur, resetPanelBlur} from './src/integration/blurMyShellRuntime.js';
 import {
     clearInterruptedProfileTransition,
+    migrateSubtleScreenIndicators,
     synchronizePanelPosition,
 } from './src/shared/panelModeProfiles.js';
 import {PanelModeController} from './src/panel/panelModeController.js';
@@ -60,19 +61,8 @@ import {WindowsXpThemeController} from './src/panel/windowsXpThemeController.js'
 import {Windows10ThemeController} from './src/panel/windows10ThemeController.js';
 import {CLICK_ACTION} from './src/shared/interactionActions.js';
 
-let activeExtension = null;
-
 export default class SimpleTaskbarExtension extends Extension {
     enable() {
-        const extension = Main.extensionManager.lookup(this.uuid);
-        if (extension?.stateObj !== this || activeExtension === this)
-            return;
-        if (extension.state !== ExtensionState.ACTIVATING &&
-            extension.state !== ExtensionState.ACTIVE)
-            return;
-        activeExtension?.disable();
-        activeExtension = this;
-
         this._rebuildId = 0;
         this._appSystem = Shell.AppSystem.get_default();
         this._tracker = Shell.WindowTracker.get_default();
@@ -87,6 +77,7 @@ export default class SimpleTaskbarExtension extends Extension {
             hidePanelBlur();
             this._queueRebuild();
         });
+        migrateSubtleScreenIndicators(this._settings);
         this._switcherKeybindings = new SwitcherKeybindingRouter();
         this._extensionConflictController =
             new ExtensionConflictController(this._settings);
@@ -97,6 +88,8 @@ export default class SimpleTaskbarExtension extends Extension {
         this._notificationBannerController =
             new NotificationBannerController(this._settings);
         this._notificationBannerController.enable();
+        this._windowEdgeController = new WindowEdgeController(this._settings);
+        this._windowEdgeController.enable();
         this._windowsXpThemeController = new WindowsXpThemeController(this._settings);
         this._panelModeController = new PanelModeController(this._settings, this._windowsXpThemeController, {
             onDefaultPanelChanged: () => this._queueRebuild(),
@@ -273,9 +266,6 @@ export default class SimpleTaskbarExtension extends Extension {
     }
 
     disable() {
-        if (activeExtension !== this)
-            return;
-        activeExtension = null;
         if (this._rebuildId) {
             GLib.Source.remove(this._rebuildId);
             this._rebuildId = 0;
@@ -304,6 +294,8 @@ export default class SimpleTaskbarExtension extends Extension {
         this._extensionConflictController = null;
         this._notificationBannerController.destroy();
         this._notificationBannerController = null;
+        this._windowEdgeController.destroy();
+        this._windowEdgeController = null;
         this._secondaryPanelManager.destroy();
         this._secondaryPanelManager = null;
         this._dockPanelManager.destroy();

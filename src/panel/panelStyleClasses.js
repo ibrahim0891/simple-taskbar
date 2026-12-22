@@ -7,6 +7,7 @@ import {
     BLUR_MY_SHELL_PANEL_STYLES,
     blurMyShellPanelStyleIsTransparent,
 } from '../shared/blurMyShellUtils.js';
+import {blurMyShellTintsWithPipelines} from '../integration/blurMyShellRuntime.js';
 import {panelIsVertical, panelPosition} from '../shared/panelPositionUtils.js';
 import {setStyleClass} from '../shared/styleUtils.js';
 
@@ -30,7 +31,7 @@ export function syncPanelBlurClasses(
     panel,
     active,
     light,
-    styleIsTransparent = blurMyShellPanelStyleIsTransparent()
+    styleIsTransparent = blurMyShellPanelStyleIsTransparent(blurMyShellTintsWithPipelines())
 ) {
     const transparent = active && styleIsTransparent;
     setStyleClass(panel, BLUR_MY_SHELL_ACTIVE_CLASS, active);

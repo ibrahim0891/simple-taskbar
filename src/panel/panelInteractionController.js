@@ -14,6 +14,7 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
+import {usesPanelName} from '../shared/panelModeSettings.js';
 import {panelArrowSide, syncMenuArrowSide} from './panelMenuPositioner.js';
 import {getScrollDelta, PanelScrollDirection} from '../inputUtils.js';
 import {
@@ -21,7 +22,7 @@ import {
     PANEL_SCROLL_ACTION,
 } from '../shared/interactionActions.js';
 
-import {openPopupMenu} from '../popupMenuUtils.js';
+import {addBarSettingsAction, openPopupMenu} from '../popupMenuUtils.js';
 import {findInstalledApp, taskManagerCandidates} from '../shared/systemApps.js';
 import {panelApplicationsEnabled} from '../shared/panelApplicationVisibility.js';
 
@@ -104,6 +105,7 @@ export class PanelInteractionController {
             this._settings.disconnect(this._lockChangedId);
         this._lockChangedId = 0;
 
+        this._contextMenu.disconnectObject(this);
         this._contextMenu.destroy();
         this._contextMenu = null;
         this._contextMenuManager = null;
@@ -124,7 +126,6 @@ export class PanelInteractionController {
     }
 
     _createContextMenu() {
-        const isDock = this._settings.isDock;
         const menu = new PopupMenu.PopupMenu(
             Main.layoutManager.dummyCursor,
             0.5,
@@ -135,7 +136,8 @@ export class PanelInteractionController {
         if (this._allowTaskbarLock) {
             const lockSeparator = new PopupMenu.PopupSeparatorMenuItem();
             menu.addMenuItem(lockSeparator);
-            const lockItem = menu.addAction(_('Lock the Taskbar'), () => {
+            const lockLabel = () => usesPanelName(this._settings) ? _('Lock the Panel') : _('Lock the Taskbar');
+            const lockItem = menu.addAction(lockLabel(), () => {
                 this._settings.set_boolean(
                     'taskbar-locked',
                     !this._settings.get_boolean('taskbar-locked')
@@ -152,6 +154,7 @@ export class PanelInteractionController {
             lockItem.add_child(rightOrnament);
             const syncLockItem = () => {
                 const visible = panelApplicationsEnabled(this._settings);
+                lockItem.label.text = lockLabel();
                 lockSeparator.visible = visible;
                 lockItem.visible = visible;
                 lockItem.setOrnament(
@@ -167,19 +170,14 @@ export class PanelInteractionController {
                 'changed::taskbar-locked',
                 syncLockItem
             );
-            menu.connect('open-state-changed', syncLockItem);
+            menu.connectObject('open-state-changed', syncLockItem, this);
             syncLockItem();
         }
-        menu.addAction(
-            isDock ? _('Dock Settings') : _('Taskbar Settings'),
-            () => {
-                this._settings.set_string(
-                    'target-prefs-page',
-                    isDock ? 'dock' : 'taskbar'
-                );
-                this._openPreferences();
-            }
-        );
+        const syncSettingsLabel = addBarSettingsAction(menu, this._settings, () => this._openPreferences());
+        menu.connectObject('open-state-changed', (_menu, open) => {
+            if (open)
+                syncSettingsLabel();
+        }, this);
         menu.actor.hide();
         Main.uiGroup.add_child(menu.actor);
         menuManager.addMenu(menu);
@@ -201,7 +199,7 @@ export class PanelInteractionController {
 
         Main.notifyError(
             _('Unable to open Task Manager'),
-            _('Install a task manager such as Resources, or choose one in the Simple Taskbar settings')
+            _('Install a task manager such as Resources, or choose one in the Simple Desktop settings')
         );
     }
 

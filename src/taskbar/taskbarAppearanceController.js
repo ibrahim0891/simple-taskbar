@@ -38,6 +38,7 @@ import {
 } from '../shared/applicationAnimations.js';
 import {windows10IndicatorInset} from '../shared/windows10Theme.js';
 import {setStylePseudoClass} from '../shared/styleUtils.js';
+import {taskbarLabelText} from './taskbarItemWindows.js';
 
 const APP_LABEL_SPACING = 8;
 const WINDOWS_XP_BUTTON_Y = 3;
@@ -70,6 +71,7 @@ export class TaskbarAppearanceController {
         this._getPanelHeight = getPanelHeight;
         this._showAppLabels = showAppLabels;
         this._iconColors = new IconDominantColorCache();
+        this._labelMeasure = new Clutter.Text();
     }
 
     crossAxisParityOffset() {
@@ -316,37 +318,57 @@ export class TaskbarAppearanceController {
         };
     }
 
+    _indicatorSpan(item, glass, horizontal, spansButton) {
+        const glassStart = horizontal ? glass.x : glass.y;
+        const glassLength = horizontal ? glass.width : glass.height;
+        if (!horizontal || spansButton || !item._taskbarLabel.visible)
+            return {start: glassStart, length: glassLength};
+
+        const labelWidth = this.labelWidthForButton(item._taskbarWindow, item._taskbarIsCombinedApp, item._taskbarLabel);
+        const labelShift = this._labelExtent(labelWidth) / 2;
+        const rtl = item._taskbarButtonContent.get_text_direction() === Clutter.TextDirection.RTL;
+        const iconCenter = glassStart + glassLength / 2 + (rtl ? labelShift : -labelShift);
+        const length = this.buttonWidth(item._taskbarWindow, false, 0, item._taskbarIsCombinedApp);
+        return {start: Math.round(iconCenter - length / 2), length};
+    }
+
     updateIndicatorGeometry(item, animate = false, rect = null) {
         const glass = rect ?? this.glassRect(item);
         const position = this.indicatorPosition();
         const style = this.indicatorStyle();
         const horizontal = runningIndicatorPositionIsHorizontal(position);
-        const glassLength = horizontal ? glass.width : glass.height;
+        const windows10Theme = this._settings.get_boolean('windows-10-theme-enabled');
+        const fillsLength = runningIndicatorFillsLength(style);
+        const fullLength = this._settings.get_boolean('running-indicator-full-length');
+        const span = this._indicatorSpan(item, glass, horizontal, windows10Theme || (fillsLength && fullLength));
         const thickness = Math.min(
             this.indicatorThickness(),
             horizontal ? glass.height : glass.width
         );
         let inset = 0;
-        if (this._settings.get_boolean('windows-10-theme-enabled')) {
+        if (windows10Theme) {
             inset = item._taskbarFocused
                 ? 0
-                : windows10IndicatorInset(glassLength);
-        } else if (runningIndicatorFillsLength(style) &&
-            !this._settings.get_boolean('running-indicator-full-length')) {
+                : windows10IndicatorInset(span.length);
+        } else if (fillsLength && !fullLength) {
             inset = Math.round(
-                glassLength * (1 - RUNNING_INDICATOR_LENGTH_RATIO) / 2
+                span.length * (1 - RUNNING_INDICATOR_LENGTH_RATIO) / 2
             );
         }
-        const length = Math.max(1, glassLength - inset * 2);
+        const length = Math.max(1, span.length - inset * 2);
+        const start = span.start + inset;
+        let x = horizontal ? start : glass.x;
+        let y = horizontal ? glass.y : start;
+        if (position === 'right')
+            x = glass.x + glass.width - thickness;
+        else if (position === 'bottom')
+            y = glass.y + glass.height - thickness;
         item._taskbarIndicator.update({
-            x: position === 'right'
-                ? glass.x + glass.width - thickness
-                : glass.x + (horizontal ? inset : 0),
-            y: position === 'bottom'
-                ? glass.y + glass.height - thickness
-                : glass.y + (horizontal ? 0 : inset),
+            x,
+            y,
             length,
-            inset,
+            glassStart: horizontal ? glass.x - x : glass.y - y,
+            glassLength: horizontal ? glass.width : glass.height,
             cross: horizontal ? glass.height : glass.width,
             thickness,
             position,
@@ -530,7 +552,7 @@ export class TaskbarAppearanceController {
             ? this.labelWidthForButton(window, isCombined, label)
             : labelWidth;
         const width = labelShown && actualLabelWidth > 0
-            ? iconWidth + APP_LABEL_SPACING + actualLabelWidth
+            ? iconWidth + this._labelExtent(actualLabelWidth)
             : iconWidth;
         if (panelIsVertical(this._settings))
             return width;
@@ -544,6 +566,29 @@ export class TaskbarAppearanceController {
         );
     }
 
+    _cappedLabelWidth(measureNaturalWidth) {
+        if (this._settings.get_boolean('group-apps-use-fixed-width'))
+            return this._getAppLabelWidth();
+
+        return Math.min(measureNaturalWidth(), this.labelMaxWidth());
+    }
+
+    _labelExtent(labelWidth) {
+        return settingsScale(APP_LABEL_SPACING) + labelWidth;
+    }
+
+    estimatedLabelWidth(window, app, referenceLabel) {
+        if (!referenceLabel)
+            return this._getAppLabelWidth();
+
+        return this._cappedLabelWidth(() => {
+            this._labelMeasure.font_description = referenceLabel.get_theme_node().get_font();
+            this._labelMeasure.attributes = referenceLabel.clutter_text.attributes;
+            this._labelMeasure.text = taskbarLabelText(window, app);
+            return this._labelMeasure.get_preferred_width(-1)[1];
+        });
+    }
+
     labelWidthForButton(window, isCombined = false, label = null) {
         if (this._settings.get_boolean('windows-xp-theme-enabled') &&
             (window || isCombined)) {
@@ -551,13 +596,10 @@ export class TaskbarAppearanceController {
                 WINDOWS_XP_TASKBUTTON_ICON_SPACING -
                 WINDOWS_XP_TASKBUTTON_HORIZONTAL_PADDING * 2;
         }
-        if (!label || this._settings.get_boolean('group-apps-use-fixed-width'))
+        if (!label)
             return this._getAppLabelWidth();
 
-        return Math.min(
-            label.get_preferred_width(-1)[1],
-            this.labelMaxWidth()
-        );
+        return this._cappedLabelWidth(() => label.get_preferred_width(-1)[1]);
     }
 
     buttonContentHeight(panelHeight = this.visualPanelHeight()) {
@@ -660,8 +702,7 @@ export class TaskbarAppearanceController {
 
     syncItemLabel(item) {
         const window = item._taskbarWindow;
-        const windowTitle = window ? window.get_title() : null;
-        const text = windowTitle || item._taskbarApp.get_name();
+        const text = taskbarLabelText(window, item._taskbarApp);
         const maxLabelWidth = this.labelMaxWidth();
         const fixedWidth = this._settings.get_boolean(
             'group-apps-use-fixed-width'
@@ -685,7 +726,7 @@ export class TaskbarAppearanceController {
                 `font-weight: ${this._settings.get_string(
                     'group-apps-label-font-weight'
                 )};` +
-                (fixedWidth ? '' : `max-width: ${maxLabelWidth}px;`)
+                (fixedWidth ? '' : `max-width: ${this._settings.get_int('group-apps-label-max-width')}px;`)
             );
             item._taskbarLabel.set_width(fixedWidth ? maxLabelWidth : -1);
             item._taskbarLabel.clutter_text.natural_width = fixedWidth
@@ -701,6 +742,8 @@ export class TaskbarAppearanceController {
     destroy() {
         this._iconColors.destroy();
         this._iconColors = null;
+        this._labelMeasure.destroy();
+        this._labelMeasure = null;
         this._getAppItems = null;
         this._showAppLabels = null;
         this._getPanelHeight = null;

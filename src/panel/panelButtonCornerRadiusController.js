@@ -10,6 +10,8 @@ const THEME_CORNER_RADIUS = -1;
 const HIGHLIGHT_EXCLUDED_CLASSES = [
     'simple-taskbar-start',
     'simple-taskbar-show-desktop',
+];
+const SCREEN_INDICATOR_CLASSES = [
     'screen-recording-indicator',
     'screen-sharing-indicator',
 ];
@@ -33,6 +35,7 @@ export class PanelButtonCornerRadiusController {
         this._actors = new Map();
         this._radiusClass = null;
         this._followAppHighlight = false;
+        this._subtleScreenIndicators = false;
     }
 
     enable() {
@@ -43,6 +46,7 @@ export class PanelButtonCornerRadiusController {
             'changed::windows-xp-theme-enabled', () => this.sync(),
             'changed::panel-buttons-follow-app-highlight', () => this.sync(),
             'changed::default-panel-buttons-follow-app-highlight', () => this.sync(),
+            'changed::subtle-screen-indicators', () => this.sync(),
             this
         );
         for (const box of this._boxes) {
@@ -76,9 +80,12 @@ export class PanelButtonCornerRadiusController {
         const radiusClass = radius === THEME_CORNER_RADIUS || this._settings.get_boolean('windows-xp-theme-enabled')
             ? null : `${CORNER_RADIUS_CLASS}-${radius + this._getHoverInset()}`;
         const followAppHighlight = this._followAppHighlightEnabled(this._settings);
-        if (radiusClass !== this._radiusClass || followAppHighlight !== this._followAppHighlight) {
+        const subtleScreenIndicators = this._settings.get_boolean('subtle-screen-indicators');
+        if (radiusClass !== this._radiusClass || followAppHighlight !== this._followAppHighlight ||
+            subtleScreenIndicators !== this._subtleScreenIndicators) {
             this._radiusClass = radiusClass;
             this._followAppHighlight = followAppHighlight;
+            this._subtleScreenIndicators = subtleScreenIndicators;
             for (const actor of this._actors.keys())
                 this._syncClasses(actor, true);
         }
@@ -113,8 +120,10 @@ export class PanelButtonCornerRadiusController {
     }
 
     _highlightClass(actor) {
-        if (!this._followAppHighlight ||
-            HIGHLIGHT_EXCLUDED_CLASSES.some(styleClass => actor.has_style_class_name(styleClass)))
+        const excluded = this._subtleScreenIndicators
+            ? HIGHLIGHT_EXCLUDED_CLASSES
+            : [...HIGHLIGHT_EXCLUDED_CLASSES, ...SCREEN_INDICATOR_CLASSES];
+        if (!this._followAppHighlight || excluded.some(styleClass => actor.has_style_class_name(styleClass)))
             return null;
 
         return actor.has_style_class_name('clock-display')

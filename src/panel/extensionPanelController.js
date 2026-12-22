@@ -886,19 +886,15 @@ export class ExtensionPanelController {
         syncSecondaryPanelClasses(this.actor, this._settings, {
             keptClasses: actorStyleClasses(this.actor, BLUR_MY_SHELL_PANEL_CLASSES),
         });
-        if (this._settings.get_boolean('windows-xp-theme-enabled')) {
-            this.actor.set_style(Main.panel.get_style());
-            return;
-        }
-
+        const windowsXpThemeEnabled = this._settings.get_boolean('windows-xp-theme-enabled');
         const floating = Boolean(this._geometryController);
         this.actor.set_style(panelSurfaceStyle(this.actor, this._settings, {
             monitor: this._monitor,
             getGeometry: () => this._panelGeometry(),
-            dynamic: this._settings.get_boolean('transparency-on-unmaximized'),
+            dynamic: !windowsXpThemeEnabled && this._settings.get_boolean('transparency-on-unmaximized'),
             light,
             borderEnabled,
-            blurActive,
+            blurActive: !windowsXpThemeEnabled && blurActive,
             floating,
             radius: floating ? floatingPanelCornerRadius(this._settings, this._monitor) : 0,
         }));

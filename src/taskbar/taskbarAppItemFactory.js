@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import {RunningIndicator} from './runningIndicator.js';
 import {TaskbarItemContainer} from './taskbarItemContainer.js';
+import {taskbarLabelText} from './taskbarItemWindows.js';
 import {dispatchItemButtonPress} from '../inputUtils.js';
 
 function createFixedHost(width, height) {
@@ -239,10 +240,9 @@ export class TaskbarAppItemFactory {
             height: this._getButtonContentHeight(),
         });
         buttonContent.add_child(iconContainer);
-        const windowTitle = window ? window.get_title() : null;
         const label = new St.Label({
             style_class: 'simple-taskbar-app-label',
-            text: windowTitle || app.get_name(),
+            text: taskbarLabelText(window, app),
             width: this._getLabelWidth(window, isCombined),
             y_align: Clutter.ActorAlign.CENTER,
             visible: (Boolean(window) || isCombined) && this._showAppLabels(),

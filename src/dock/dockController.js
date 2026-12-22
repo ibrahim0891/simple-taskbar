@@ -7,10 +7,10 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {
     BLUR_MY_SHELL_DOCK_STYLES,
-    BLUR_MY_SHELL_DOCK_TRANSPARENT,
-    blurMyShellDockStyle,
+    blurMyShellTintsDock,
 } from '../shared/blurMyShellUtils.js';
 import {
+    blurMyShellTintsWithPipelines,
     dockBlurIsActive,
     panelBlurIsActive,
     syncPanelBlurCornerRadius,
@@ -30,7 +30,8 @@ import {dockFloatingEnabled} from '../shared/panelModeSettings.js';
 import {FloatingPanelLayout} from '../panel/floatingPanelLayout.js';
 import {floatingPanelEdgeGap, panelGeometry} from '../panel/panelGeometry.js';
 import {panelIsVertical, positionIsVertical} from '../shared/panelPositionUtils.js';
-import {panelButtonHoverInset, syncPanelSidePadding} from '../panel/panelButtonPaddingController.js';
+import {syncPanelSidePadding} from '../panel/panelButtonPaddingController.js';
+import {panelButtonHoverInset} from '../shared/panelSizing.js';
 import {PanelButtonCornerRadiusController} from '../panel/panelButtonCornerRadiusController.js';
 import {PanelButtonHighlightLayer} from '../panel/panelButtonHighlightLayer.js';
 import {constrainTaskbarSize, fitTaskbarToAvailableLength} from '../panel/panelLayout.js';
@@ -290,17 +291,11 @@ export class DockController {
                 ...borderEnabled ? [] : ['simple-taskbar-border-disabled'],
             ],
         });
-        if (this._settings.get_boolean('windows-xp-theme-enabled')) {
-            this._actor.set_style(Main.panel.get_style());
-            return;
-        }
-
         const blurActive = dockBlurActive || panelBlurActive;
         syncPanelBlurClasses(
             this._actor,
             blurActive,
-            light && (!dockBlurActive ||
-                blurMyShellDockStyle() === BLUR_MY_SHELL_DOCK_TRANSPARENT),
+            light && (!dockBlurActive || !blurMyShellTintsDock(blurMyShellTintsWithPipelines())),
             dockBlurActive ? true : undefined
         );
         syncPanelBlurCornerRadius(this._actor, cornerRadius);

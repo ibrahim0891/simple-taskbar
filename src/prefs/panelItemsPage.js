@@ -21,6 +21,7 @@ import {
     panelButtonsFollowAppHighlightKey,
     panelButtonPaddingKey,
     startButtonAlignmentKey,
+    startButtonFollowsApplications,
     startButtonInPanel,
 } from '../shared/panelModeSettings.js';
 import {
@@ -32,17 +33,18 @@ import {selectFolderMenuLocation} from './preferencesDialogs.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
 import {axisPanelPositions} from './panelPositionChoices.js';
 import {addItemOrderGroups, connectItemMoveButtons, syncItemOrderRows} from './panelItemOrderRows.js';
+import {bindPanelLabels} from './panelLabels.js';
+import {addCardGroup, addCardSwitch, addCardSwitchExpander, addIcon} from './panelShapeRows.js';
+import {addStyleBanner, setUnavailableReason} from './availabilityNotices.js';
 import {
-    createShowDesktopButtonOptionsButton,
-} from './showDesktopButtonDialog.js';
-import {createClockOptionsButton} from './clockDialog.js';
-import {createFocusedAppOptionsButton} from './focusedAppDialog.js';
+    addClockOptionRows,
+    addFocusedAppOptionRows,
+    addShowDesktopOptionRows,
+    addStartButtonOptionRows,
+} from './panelItemOptionRows.js';
+import {addPanelItemsPreview} from './panelItemsPreview.js';
 import {
-    createStartButtonOptionsButton,
-} from './startButtonDialog.js';
-import {
-    addSpinRow,
-    addSwitchRow,
+    addAutoSpinRow,
     createPanelOrderRow,
     createSwitchRow,
 } from './preferencesWidgets.js';
@@ -54,14 +56,17 @@ export function addPanelItemsPage({
     page,
     panelPositions,
     followAppAlignmentSwitch,
+    previewTheme,
 }) {
-    const panelGroup = new Adw.PreferencesGroup({
-        title: _('Taskbar Items'),
-        description: _('Configure optional taskbar items and the folder menu.'),
+    addPanelItemsPreview(page, settings, connectSettings, {
+        previewTheme,
+        getItems: () => previewItems(),
     });
-    page.add(panelGroup);
+    addStyleBanner(page.page, settings, connectSettings, {windowsXp: true});
+    const panelGroup = addCardGroup(page, {title: _('Buttons')});
 
-    const panelButtonPaddingRow = addSpinRow(
+    const autoSizeGroup = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
+    const panelButtonPaddingRow = addAutoSpinRow(
         panelGroup,
         settings,
         {
@@ -70,30 +75,30 @@ export function addPanelItemsPage({
                 ...PANEL_BUTTON_PADDING_KEYS,
                 'taskbar-dynamic',
             ],
-            title: _('Taskbar Button Padding'),
-            subtitle: _(
-                'Space between taskbar buttons. Use -1 for automatic: Just Perfection’s value when it is configured, otherwise 3 px'
-            ),
-            lower: -1,
+            title: _('Button Padding'),
+            autoLabel: _('Auto'),
             upper: 20,
+            customValue: 3,
+            sizeGroup: autoSizeGroup,
         },
         connectSettings
     );
-    const quickSettingsIconSpacingRow = addSpinRow(
+    const quickSettingsIconSpacingRow = addAutoSpinRow(
         panelGroup,
         settings,
         {
-            key: 'quick-settings-icon-spacing',
+            getKey: () => 'quick-settings-icon-spacing',
+            changedKeys: ['quick-settings-icon-spacing'],
             title: _('Quick Settings Icon Spacing'),
-            subtitle: _(
-                'Space between the Quick Settings status icons. Use -1 for the GNOME default'
-            ),
-            lower: -1,
+            autoLabel: _('Default'),
             upper: 20,
+            customValue: 4,
+            sizeGroup: autoSizeGroup,
         },
         connectSettings
     );
-    const panelButtonCornerRadiusRow = addSpinRow(
+    quickSettingsIconSpacingRow.tooltip_text = _('Space between the Quick Settings status icons');
+    const panelButtonCornerRadiusRow = addAutoSpinRow(
         panelGroup,
         settings,
         {
@@ -103,12 +108,11 @@ export function addPanelItemsPage({
                 'default-panel-button-corner-radius',
                 'default-gnome-panel',
             ],
-            title: _('Taskbar Buttons Corner Radius'),
-            subtitle: _(
-                'Rounding of the clock, Quick Settings and other taskbar item highlights. Use -1 for the theme default'
-            ),
-            lower: -1,
+            title: _('Corner Radius'),
+            autoLabel: _('Default'),
             upper: 16,
+            customValue: 8,
+            sizeGroup: autoSizeGroup,
         },
         connectSettings
     );
@@ -116,18 +120,25 @@ export function addPanelItemsPage({
         getKey: () => panelButtonsFollowAppHighlightKey(settings),
         keyChangedKey: 'default-gnome-panel',
         title: _('Match Application Highlight'),
-        subtitle: _(
-            'Give the clock, Quick Settings and extension indicators the hover highlight style, size and corner radius of application icons'
-        ),
     }, connectSettings);
-    panelGroup.add(followAppHighlightSwitch);
+    followAppHighlightSwitch.tooltip_text = _(
+        'Give the clock, Quick Settings and extension indicators the hover highlight style, size and corner radius of application icons'
+    );
+    addIcon(panelButtonPaddingRow, 'simple-taskbar-item-spacing-symbolic');
+    addIcon(quickSettingsIconSpacingRow, 'simple-taskbar-item-spacing-symbolic');
+    addIcon(panelButtonCornerRadiusRow, 'simple-taskbar-corner-radius-symbolic');
+    panelGroup.add(addIcon(followAppHighlightSwitch, 'simple-taskbar-highlight-symbolic'));
+    const subtleScreenIndicatorsSwitch = createSwitchRow(settings, {
+        key: 'subtle-screen-indicators',
+        title: _('Subtle Screen Sharing Indicators'),
+    }, connectSettings);
+    subtleScreenIndicatorsSwitch.tooltip_text = _(
+        'Show the screen sharing and recording indicators as coloured icons instead of a filled button'
+    );
+    panelGroup.add(addIcon(subtleScreenIndicatorsSwitch, 'screen-shared-symbolic'));
     const syncPanelButtonPaddingSensitivity = () => {
-        const enabled = !settings.get_boolean('windows-xp-theme-enabled');
-        panelButtonPaddingRow.sensitive = enabled;
-        quickSettingsIconSpacingRow.sensitive = enabled;
-        followAppHighlightSwitch.sensitive = enabled;
-        panelButtonCornerRadiusRow.sensitive = enabled &&
-            !settings.get_boolean(panelButtonsFollowAppHighlightKey(settings));
+        panelGroup.group.visible = !settings.get_boolean('windows-xp-theme-enabled');
+        panelButtonCornerRadiusRow.visible = !settings.get_boolean(panelButtonsFollowAppHighlightKey(settings));
     };
     connectSettings(
         settings,
@@ -145,51 +156,51 @@ export function addPanelItemsPage({
     const moduleLabels = {
         'tray-overflow': {
             title: _('Tray Icon Arrow'),
-            subtitle: _('Gather application tray icons behind a taskbar arrow'),
+            tooltip: _('Gather application tray icons behind a taskbar arrow'),
         },
         'focused-app': {
             title: _('Focused Application'),
-            subtitle: _('Icon and name of the application in focus'),
+            tooltip: _('Icon and name of the application in focus'),
         },
         'folder-menu': {
             title: _('Folder Menu'),
-            subtitle: _('Selected folder shortcuts'),
+            tooltip: _('Selected folder shortcuts'),
         },
     };
-    const modulesExpander = new Adw.ExpanderRow({
-        title: _('Modules'),
-        subtitle: _('Optional features you can turn on or off'),
+    const modules = addCardGroup(page, {title: _('Modules')});
+    const trayModuleRow = addCardSwitch(modules, settings, {
+        key: 'tray-overflow-enabled',
+        ...moduleLabels['tray-overflow'],
+        iconName: 'pan-up-symbolic',
     });
-    panelGroup.add(modulesExpander);
-    const moduleRows = {add: row => modulesExpander.add_row(row)};
-    for (const module of [
-        {key: 'tray-overflow-enabled', ...moduleLabels['tray-overflow']},
-        {
-            key: 'volume-mixer-enabled',
-            title: _('Application Volume Mixer'),
-            subtitle: _('Add per-application volume controls to Quick Settings'),
-        },
-    ])
-        addSwitchRow(moduleRows, settings, module);
-    const {row: focusedAppModuleRow} = addSwitchRow(moduleRows, settings, {
+    addCardSwitch(modules, settings, {
+        key: 'volume-mixer-enabled',
+        title: _('Application Volume Mixer'),
+        tooltip: _('Add per-application volume controls to Quick Settings'),
+        iconName: 'multimedia-volume-control-symbolic',
+    });
+    const focusedAppModuleRow = addCardSwitch(modules, settings, {
         key: 'focused-app-visible',
         ...moduleLabels['focused-app'],
+        iconName: 'focus-windows-symbolic',
     });
-    addSwitchRow(moduleRows, settings, {
+    const folderMenuRow = addCardSwitchExpander(modules, settings, {
         key: 'folder-menu-enabled',
         ...moduleLabels['folder-menu'],
-    });
+        iconName: 'folder-symbolic',
+    }, connectSettings);
 
     const folderMenuLocationRow = new Adw.ActionRow({
         title: _('Folder Menu Location'),
     });
+    addIcon(folderMenuLocationRow, 'folder-open-symbolic');
     const chooseFolderButton = new Gtk.Button({
         label: _('Choose…'),
         valign: Gtk.Align.CENTER,
     });
     folderMenuLocationRow.add_suffix(chooseFolderButton);
     folderMenuLocationRow.activatable_widget = chooseFolderButton;
-    modulesExpander.add_row(folderMenuLocationRow);
+    folderMenuRow.add_row(folderMenuLocationRow);
 
     const updateFolderMenuRow = () => {
         const location = settings.get_string('folder-menu-uri');
@@ -205,16 +216,7 @@ export function addPanelItemsPage({
     chooseFolderButton.connect('clicked', () => {
         selectFolderMenuLocation(window);
     });
-    connectSettings(
-        settings,
-        'changed::folder-menu-uri',
-        updateFolderMenuRow
-    );
-    connectSettings(
-        settings,
-        'changed::folder-menu-enabled',
-        updateFolderMenuRow
-    );
+    connectSettings(settings, 'changed::folder-menu-uri', updateFolderMenuRow);
     updateFolderMenuRow();
 
     const applicationsAreVisible = () => panelApplicationsVisible(settings, false);
@@ -260,33 +262,23 @@ export function addPanelItemsPage({
         ],
     };
     const initialPositions = axisPanelPositions(settings.get_string('panel-position'), panelPositions);
-    const panelOrderGroups = addItemOrderGroups(
-        page,
-        _('Move items only within their current taskbar position.')
-    );
-
-    const showDesktopOptionsButton =
-        createShowDesktopButtonOptionsButton(settings);
-    const startButtonOptionsButton =
-        createStartButtonOptionsButton(settings);
-    const clockOptionsButton = createClockOptionsButton(settings);
-    const focusedAppOptionsButton = createFocusedAppOptionsButton(settings);
+    const panelOrderGroups = addItemOrderGroups(page);
     const panelOrderDefinitions = new Map([
         ['left-box', {
             title: _('Left Box'),
-            subtitle: _('Other GNOME Shell and extension items'),
+            tooltip: _('Other GNOME Shell and extension items'),
             choices: [initialPositions[0]],
             fixedPosition: 'left',
         }],
         ['center-box', {
             title: _('Center Box'),
-            subtitle: _('Other GNOME Shell and extension items'),
+            tooltip: _('Other GNOME Shell and extension items'),
             choices: [initialPositions[1]],
             fixedPosition: 'center',
         }],
         ['right-box', {
             title: _('Right Box'),
-            subtitle: _('Other GNOME Shell and extension items'),
+            tooltip: _('Other GNOME Shell and extension items'),
             choices: [initialPositions[2]],
             fixedPosition: 'right',
         }],
@@ -300,15 +292,15 @@ export function addPanelItemsPage({
             },
             visibleState: startButtonVisibility,
             title: _('Start Button'),
-            subtitle: _('Opens the Start menu or the GNOME app grid'),
+            tooltip: _('Opens the Start menu or the GNOME app grid'),
             choices: initialPositions,
-            optionsButton: startButtonOptionsButton,
+            addOptions: rows => addStartButtonOptionRows(rows, settings, connectSettings),
         }],
         ['activities', {
             key: 'activities-button-position',
             visibleKey: 'activities-button-visible',
             title: _('Activities'),
-            subtitle: _('GNOME workspace overview button'),
+            tooltip: _('GNOME workspace overview button'),
             choices: initialPositions,
         }],
         ['applications', {
@@ -321,7 +313,7 @@ export function addPanelItemsPage({
             },
             visibleState: applicationsVisibility,
             title: _('Applications'),
-            subtitle: _('Taskbar applications'),
+            tooltip: _('Taskbar applications'),
             choices: initialPositions.slice(0, 2),
         }],
         ['focused-app', {
@@ -329,7 +321,7 @@ export function addPanelItemsPage({
             visibleKey: 'focused-app-visible',
             ...moduleLabels['focused-app'],
             choices: initialPositions,
-            optionsButton: focusedAppOptionsButton,
+            addOptions: rows => addFocusedAppOptionRows(rows, settings, connectSettings),
         }],
         ['folder-menu', {
             key: 'folder-menu-position',
@@ -347,7 +339,7 @@ export function addPanelItemsPage({
             key: 'system-menu-position',
             visibleState: systemMenuVisibility,
             title: _('System Menu'),
-            subtitle: _('Quick Settings, volume, network, and power'),
+            tooltip: _('Quick Settings, volume, network, and power'),
             choices: initialPositions,
         }],
         ['clock', {
@@ -355,17 +347,17 @@ export function addPanelItemsPage({
             visibleKey: 'clock-visible',
             title: _('Clock'),
             choices: initialPositions,
-            optionsButton: clockOptionsButton,
+            addOptions: rows => addClockOptionRows(rows, settings, connectSettings),
         }],
         ['show-desktop', {
             key: 'show-desktop-button-position',
             visibleKey: 'show-desktop-button-visible',
             title: _('Show Desktop Button'),
-            subtitle: _('Minimize or restore all windows'),
+            tooltip: _('Minimize or restore all windows'),
             choices: initialPositions.filter(
                 position => position.value !== 'center'
             ),
-            optionsButton: showDesktopOptionsButton,
+            addOptions: rows => addShowDesktopOptionRows(rows, settings, connectSettings),
         }],
     ]);
     const panelOrderRows = new Map();
@@ -377,6 +369,22 @@ export function addPanelItemsPage({
         );
         panelOrderRows.set(id, controls);
     }
+    bindPanelLabels(settings, connectSettings, [
+        [panelButtonPaddingRow, 'tooltip_text', [
+            _('Space between taskbar buttons. Auto uses Just Perfection’s value when it is configured, otherwise 3 px'),
+            _('Space between panel buttons. Auto uses Just Perfection’s value when it is configured, otherwise 3 px'),
+        ]],
+        [panelButtonCornerRadiusRow, 'tooltip_text', [
+            _('Rounding of the clock, Quick Settings and other taskbar item highlights'),
+            _('Rounding of the clock, Quick Settings and other panel item highlights'),
+        ]],
+        [trayModuleRow, 'tooltip_text', [_('Gather application tray icons behind a taskbar arrow'), _('Gather application tray icons behind a panel arrow')]],
+        [panelOrderRows.get('tray-overflow').row, 'tooltip_text', [
+            _('Gather application tray icons behind a taskbar arrow'),
+            _('Gather application tray icons behind a panel arrow'),
+        ]],
+        [panelOrderRows.get('applications').row, 'tooltip_text', [_('Taskbar applications'), _('Panel applications')]],
+    ]);
     const syncPanelAxis = () => {
         const positions = axisPanelPositions(settings.get_string('panel-position'), panelPositions);
         const vertical = panelIsVertical(settings);
@@ -391,7 +399,7 @@ export function addPanelItemsPage({
             'center',
             'right',
         ].entries()) {
-            panelOrderGroups.get(position).title = groupTitles[index];
+            panelOrderGroups.get(position).group.title = groupTitles[index];
             panelOrderRows.get(`${position}-box`).row.title = boxTitles[index];
             panelOrderRows.get(`${position}-box`).setChoices([
                 positions[index],
@@ -420,9 +428,9 @@ export function addPanelItemsPage({
             panelOrderRows.get(id).setChoices(positions);
     };
     const syncShowDesktopOptionsButton = () => {
-        showDesktopOptionsButton.sensitive =
+        panelOrderRows.get('show-desktop').setOptionsAvailable(
             !settings.get_boolean('windows-xp-theme-enabled') &&
-            settings.get_boolean('show-desktop-button-visible');
+            settings.get_boolean('show-desktop-button-visible'));
     };
     connectSettings(
         settings,
@@ -457,7 +465,7 @@ export function addPanelItemsPage({
             return definition.fixedPosition;
 
         if (id === 'start-button' &&
-            followAppAlignmentSwitch.active) {
+            startButtonFollowsApplications(settings)) {
             return getPanelItemPosition('applications');
         }
 
@@ -496,6 +504,23 @@ export function addPanelItemsPage({
 
         return positionOrder.filter(id => !isPanelItemLocked(id));
     };
+    const itemShown = id => {
+        const definition = panelOrderDefinitions.get(id);
+        if (definition.fixedPosition || !panelOrderRows.get(id).row.visible)
+            return false;
+        if (definition.visibleState)
+            return definition.visibleState.get();
+        return definition.visibleKey ? settings.get_boolean(definition.visibleKey) : true;
+    };
+    const previewItems = () => {
+        const items = {left: [], center: [], right: []};
+        for (const id of normalizePanelItemOrder(settings.get_strv('panel-item-order'))) {
+            if (itemShown(id))
+                items[getPanelItemPosition(id)].push(id);
+        }
+        return items;
+    };
+    previewTheme.setItems(previewItems);
     const syncPanelItemOrder = () => {
         const positionOrders = syncItemOrderRows(settings, {
             key: 'panel-item-order',
@@ -505,6 +530,7 @@ export function addPanelItemsPage({
             getPosition: getPanelItemPosition,
             syncPosition: (controls, position) => controls.syncPosition(position),
         });
+        previewTheme.refresh();
         if (!positionOrders)
             return;
 
@@ -571,52 +597,39 @@ export function addPanelItemsPage({
 
     const syncPanelPositionSensitivity = () => {
         const defaultPanel = isDefaultPanelWithoutDock(settings);
+        const dockMode = settings.get_boolean('dock-mode');
         const windowsXpTheme = settings.get_boolean(
             'windows-xp-theme-enabled'
         );
-        const dockMode = settings.get_boolean('dock-mode');
         const runningWindows = defaultPanelWindowsEnabled(settings);
         const startInPanel = startButtonInPanel(settings);
-        panelOrderRows.get('start-button').row.sensitive = !dockMode || startInPanel;
-        panelOrderRows.get('applications').row.sensitive = !dockMode || runningWindows;
-        panelOrderRows.get('start-button').positionDropDown.sensitive =
-            (startInPanel || !defaultPanel) && !windowsXpTheme && !dynamicTaskbarEnabled(settings) &&
-            !followAppAlignmentSwitch.active &&
-            startButtonVisibility.get();
-        panelOrderRows.get('applications').positionDropDown.sensitive =
-            (!defaultPanel || runningWindows) && !windowsXpTheme &&
-            !dynamicTaskbarEnabled(settings) && applicationsAreVisible();
-        panelOrderRows.get('system-menu').positionDropDown.sensitive =
-            !windowsXpTheme && systemMenuVisibility.get();
-        const clockActive = !windowsXpTheme && settings.get_boolean('clock-visible');
-        panelOrderRows.get('clock').positionDropDown.sensitive = clockActive;
-        clockOptionsButton.sensitive = clockActive;
-        panelOrderRows.get('start-button').visibleButton.sensitive =
-            (startInPanel || (!dockMode && !defaultPanel)) &&
-            !settings.get_boolean('windows-start-menu-enabled');
-        startButtonOptionsButton.sensitive = !windowsXpTheme;
-        panelOrderRows.get('applications').visibleButton.sensitive =
-            (runningWindows || (!dockMode && !defaultPanel)) && !windowsXpTheme;
-        panelOrderRows.get('system-menu').visibleButton.sensitive =
-            !windowsXpTheme;
-        panelOrderRows.get('clock').visibleButton.sensitive =
-            !windowsXpTheme;
-        panelOrderRows.get('activities').positionDropDown.sensitive =
-            settings.get_boolean('activities-button-visible');
-        panelOrderRows.get('folder-menu').positionDropDown.sensitive =
-            !windowsXpTheme && settings.get_boolean('folder-menu-enabled');
+        panelOrderRows.get('start-button').row.visible = !dockMode || startInPanel;
+        panelOrderRows.get('applications').row.visible = !dockMode || runningWindows;
+        const rows = id => panelOrderRows.get(id);
+        rows('start-button').setPositionLocked(!((startInPanel || !defaultPanel) && !windowsXpTheme &&
+            !dynamicTaskbarEnabled(settings) && !startButtonFollowsApplications(settings)));
+        rows('applications').setPositionLocked(!((!defaultPanel || runningWindows) && !windowsXpTheme &&
+            !dynamicTaskbarEnabled(settings)));
+        rows('system-menu').setPositionLocked(windowsXpTheme);
+        rows('start-button').setOptionsAvailable(!windowsXpTheme);
+        rows('clock').setPositionLocked(windowsXpTheme);
+        rows('clock').setOptionsAvailable(!windowsXpTheme && settings.get_boolean('clock-visible'));
+        rows('start-button').setHideable((startInPanel || (!dockMode && !defaultPanel)) &&
+            !settings.get_boolean('windows-start-menu-enabled'));
+        rows('applications').setHideable((runningWindows || (!dockMode && !defaultPanel)) && !windowsXpTheme);
+        rows('system-menu').setHideable(!windowsXpTheme);
+        rows('clock').setHideable(!windowsXpTheme);
+        rows('folder-menu').setPositionLocked(windowsXpTheme);
         const focusedAppAvailable = !windowsXpTheme && !panelIsVertical(settings);
-        const focusedAppVisible = focusedAppAvailable && settings.get_boolean('focused-app-visible');
-        focusedAppModuleRow.sensitive = focusedAppAvailable;
-        panelOrderRows.get('focused-app').visibleButton.sensitive = focusedAppAvailable;
-        panelOrderRows.get('focused-app').positionDropDown.sensitive = focusedAppVisible;
-        focusedAppOptionsButton.sensitive = focusedAppVisible;
-        panelOrderRows.get('tray-overflow').positionDropDown.sensitive =
-            !windowsXpTheme && settings.get_boolean('tray-overflow-enabled');
-        panelOrderRows.get('show-desktop').positionDropDown.sensitive =
-            !windowsXpTheme && settings.get_boolean(
-                'show-desktop-button-visible'
-            );
+        focusedAppModuleRow.visible = !windowsXpTheme;
+        setUnavailableReason(focusedAppModuleRow, focusedAppAvailable || windowsXpTheme ? '' : _('Needs the top or bottom position'));
+        rows('focused-app').setHideable(focusedAppAvailable);
+        rows('focused-app').setPositionLocked(!focusedAppAvailable);
+        rows('focused-app').setOptionsAvailable(focusedAppAvailable && settings.get_boolean('focused-app-visible'));
+        rows('tray-overflow').setPositionLocked(windowsXpTheme);
+        rows('show-desktop').setPositionLocked(windowsXpTheme);
+        syncShowDesktopOptionsButton();
+        previewTheme.refresh();
     };
     connectSettings(settings, 'changed::taskbar-dynamic', () => {
         syncPanelPositionSensitivity();

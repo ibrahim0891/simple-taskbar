@@ -18,6 +18,7 @@ import {
     getBlurMyShellSettings,
 } from '../shared/blurMyShellUtils.js';
 import {
+    blurMyShellTintsWithPipelines,
     getPanelBlur,
     panelBlurIsActive,
     refreshPanelBlurVisibility,
@@ -42,6 +43,7 @@ const BLUR_MY_SHELL_PANEL_KEYS = [
     'override-background-dynamically',
     'override-background-dynamically-mode',
     'style-panel',
+    'contrast-panel',
     'gradient-panel',
     'corner-radius',
     'rounded-corners',
@@ -52,6 +54,8 @@ const XP_PANEL_CLASS =
     'simple-taskbar-windows-xp-theme';
 const WINDOWS_10_PANEL_CLASS =
     'simple-taskbar-windows-10-theme';
+const SUBTLE_SCREEN_INDICATORS_CLASS =
+    'simple-taskbar-subtle-screen-indicators';
 
 export class PrimaryPanelThemeController {
     constructor(settings, oldPanelStyle, getPanelGeometry) {
@@ -115,6 +119,7 @@ export class PrimaryPanelThemeController {
                 this.queueBlurMyShellSync();
             },
             'changed::windows-10-theme-enabled', () => this.applyTheme(),
+            'changed::subtle-screen-indicators', () => this.applyTheme(),
             this
         );
         this._themeContext.connectObject(
@@ -162,6 +167,10 @@ export class PrimaryPanelThemeController {
             Main.panel.add_style_class_name(WINDOWS_10_PANEL_CLASS);
         else
             Main.panel.remove_style_class_name(WINDOWS_10_PANEL_CLASS);
+        if (this._settings.get_boolean('subtle-screen-indicators'))
+            Main.panel.add_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
+        else
+            Main.panel.remove_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
         this.syncBorder();
         this.applyTransparency();
     }
@@ -173,10 +182,6 @@ export class PrimaryPanelThemeController {
         const floating = taskbarGeometryEnabled(this._settings);
         const monitor = Main.layoutManager.primaryMonitor;
         const radius = floating ? floatingPanelCornerRadius(this._settings, monitor) : 0;
-        const savedStyle = this._oldPanelStyle ?? '';
-        const baseStyle = floating
-            ? savedStyle.replace(/border-radius\s*:[^;]+;?/g, '').replace(/^[\s;]+|[\s;]+$/g, '')
-            : savedStyle.trim();
         if (floating)
             Main.panel.add_style_class_name('simple-taskbar-floating');
         else
@@ -195,7 +200,7 @@ export class PrimaryPanelThemeController {
             blurActive: !windowsXpThemeEnabled && panelBlurIsActive(Main.panel),
             floating,
             radius,
-            baseStyle,
+            baseStyle: this._oldPanelStyle,
         }));
     }
 
@@ -232,7 +237,8 @@ export class PrimaryPanelThemeController {
         Main.panel.remove_style_class_name(BLUR_TINTED_CLASS);
         Main.panel.remove_style_class_name(XP_PANEL_CLASS);
         Main.panel.remove_style_class_name(WINDOWS_10_PANEL_CLASS);
-        Main.panel.set_style(this._oldPanelStyle ?? '');
+        Main.panel.remove_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
+        Main.panel.set_style(this._oldPanelStyle);
     }
 
     destroy() {
@@ -293,7 +299,7 @@ export class PrimaryPanelThemeController {
             !panelBlurIsActive(Main.panel))
             return null;
 
-        return blurMyShellPanelStyle();
+        return blurMyShellPanelStyle(blurMyShellTintsWithPipelines());
     }
 
     _usesLightTheme() {

@@ -36,9 +36,10 @@ export const CLASSIC_HIGHLIGHT_SETTINGS = Object.freeze({
     focusOpacity: 'classic-focus-highlight-opacity',
 });
 
-export function taskbarItemHighlightShown(settings, item) {
-    return settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled) ||
-        Boolean(item._taskbarFocused) && settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled);
+export function taskbarItemHighlightTest(settings) {
+    const hover = settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled);
+    const focus = settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled);
+    return item => hover || focus && Boolean(item._taskbarFocused);
 }
 
 export function customClassicHighlightColorStyle(settings, key) {
@@ -48,17 +49,11 @@ export function customClassicHighlightColorStyle(settings, key) {
     return `background-color: ${settings.get_string(key)};`;
 }
 
-export const CLASSIC_HIGHLIGHT_SETTING_KEYS = Object.freeze(
+const CLASSIC_HIGHLIGHT_SETTING_KEYS = Object.freeze(
     Object.values(CLASSIC_HIGHLIGHT_SETTINGS)
 );
 
 export const TASKBAR_HIGHLIGHT_SETTING_KEYS = Object.freeze([
     'taskbar-highlight-style',
-    ...CLASSIC_HIGHLIGHT_SETTING_KEYS,
-]);
-
-export const HIGHLIGHT_DIALOG_SETTING_KEYS = Object.freeze([
-    ...HIGHLIGHT_SIZE_SETTING_KEYS,
-    ...HIGHLIGHT_LENGTH_SETTING_KEYS,
     ...CLASSIC_HIGHLIGHT_SETTING_KEYS,
 ]);

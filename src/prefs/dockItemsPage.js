@@ -12,21 +12,21 @@ import {axisPanelPositions} from './panelPositionChoices.js';
 import {addItemOrderGroups, connectItemMoveButtons, syncItemOrderRows} from './panelItemOrderRows.js';
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {START_BUTTON_LOCATION_KEY, startButtonInPanel} from '../shared/panelModeSettings.js';
+import {panelApplicationsVisible} from '../shared/panelApplicationVisibility.js';
+import {startButtonVisible} from '../shared/startButtonLocation.js';
+import {previewSizingSettings} from './barAppearancePreview.js';
 import {createPanelOrderRow} from './preferencesWidgets.js';
-import {
-    createStartButtonOptionsButton,
-} from './startButtonDialog.js';
+import {addStartButtonOptionRows} from './panelItemOptionRows.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 export function addDockItemsPage({
     page,
     settings,
     connectSettings,
     panelPositions,
+    previewTheme,
 }) {
-    const groups = addItemOrderGroups(
-        page,
-        _('Move items only within their current Dock position.')
-    );
+    const groups = addItemOrderGroups(page);
 
     const startButtonVisibility = {
         get: () => settings.get_boolean('windows-start-menu-enabled') ||
@@ -54,20 +54,18 @@ export function addDockItemsPage({
         ],
     };
 
-    const startButtonOptionsButton =
-        createStartButtonOptionsButton(settings);
     const definitions = new Map([
         ['start-button', {
             key: 'start-button-position',
             title: _('Start Menu'),
-            subtitle: _('Opens the Start menu or the GNOME app grid'),
+            tooltip: _('Opens the Start menu or the GNOME app grid'),
             visibleState: startButtonVisibility,
-            optionsButton: startButtonOptionsButton,
+            addOptions: rows => addStartButtonOptionRows(rows, settings, connectSettings),
         }],
         ['applications', {
             key: 'app-alignment',
             title: _('Applications'),
-            subtitle: _('Dock applications'),
+            tooltip: _('Dock applications'),
             visibleState: applicationsVisibility,
         }],
     ]);
@@ -104,6 +102,19 @@ export function addDockItemsPage({
         return settings.get_string(definitions.get(id).key);
     };
 
+    const dockSettings = previewSizingSettings(settings, true);
+    const itemShown = id => id === 'start-button'
+        ? startButtonVisible(dockSettings)
+        : panelApplicationsVisible(dockSettings, false);
+    previewTheme.setItems(() => {
+        const items = {left: [], center: [], right: []};
+        for (const id of normalizeDockItemOrder(settings.get_strv('dock-item-order'))) {
+            if (itemShown(id))
+                items[itemPosition(id)].push(id);
+        }
+        return items;
+    });
+
     const syncDockItemAxis = () => {
         const dockPosition = settings.get_string('dock-position');
         const positions = axisPanelPositions(dockPosition, panelPositions);
@@ -115,7 +126,7 @@ export function addDockItemsPage({
             'center',
             'right',
         ].entries())
-            groups.get(position).title = groupTitles[index];
+            groups.get(position).group.title = groupTitles[index];
         rows.get('start-button').setChoices(positions);
         rows.get('applications').setChoices(positions.slice(0, 2));
         for (const [id, controls] of rows)
@@ -146,19 +157,15 @@ export function addDockItemsPage({
     const syncDockItemSensitivity = () => {
         const enabled = settings.get_boolean('dock-mode') &&
             !settings.get_boolean('windows-xp-theme-enabled');
-        for (const group of groups.values())
+        for (const {group} of groups.values())
             group.sensitive = enabled;
-        rows.get('start-button').row.sensitive = !startButtonInPanel(settings);
-        rows.get('start-button').positionDropDown.sensitive = enabled &&
+        setUnavailableReason(rows.get('start-button').row, startButtonInPanel(settings) ? _('Needs Location set to Dock') : '');
+        rows.get('start-button').setPositionLocked(!(enabled &&
             settings.get_boolean('dock-panel-mode') &&
-            !settings.get_boolean('start-button-follow-app-alignment') &&
-            startButtonVisibility.get();
-        rows.get('applications').positionDropDown.sensitive = enabled &&
-            settings.get_boolean('dock-panel-mode') &&
-            applicationsVisibility.get();
-        rows.get('start-button').visibleButton.sensitive = enabled &&
-            !settings.get_boolean('windows-start-menu-enabled');
-        rows.get('applications').visibleButton.sensitive = enabled;
+            !settings.get_boolean('start-button-follow-app-alignment')));
+        rows.get('applications').setPositionLocked(!(enabled && settings.get_boolean('dock-panel-mode')));
+        rows.get('start-button').setHideable(enabled && !settings.get_boolean('windows-start-menu-enabled'));
+        rows.get('applications').setHideable(enabled);
     };
 
     const moveDockItem = (id, offset) => {
@@ -179,11 +186,10 @@ export function addDockItemsPage({
             settings.set_strv('dock-item-order', swapped);
     };
     connectItemMoveButtons(rows, moveDockItem);
-    connectSettings(
-        settings,
-        'changed::dock-item-order',
-        syncDockItemOrder
-    );
+    connectSettings(settings, 'changed::dock-item-order', () => {
+        syncDockItemOrder();
+        previewTheme.refresh();
+    });
     for (const key of [
         'app-alignment',
         'dock-mode',
@@ -203,6 +209,7 @@ export function addDockItemsPage({
             syncDockItemAxis();
             syncDockItemOrder();
             syncDockItemSensitivity();
+            previewTheme.refresh();
         });
     }
     syncDockItemAxis();

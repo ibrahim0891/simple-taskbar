@@ -41,7 +41,8 @@ export class PrimaryPanelStateController {
             width: panelBox.width,
             height: panelBox.height,
         };
-        this._oldPanelStyle = Main.panel.get_style();
+        this._oldPanelStyle = (Main.panel.get_style() ?? '')
+            .replace(/border-radius\s*:[^;]+;?/g, '').replace(/^[\s;]+|[\s;]+$/g, '');
         this._activitiesWasVisible = activities.visible;
 
         for (const box of [

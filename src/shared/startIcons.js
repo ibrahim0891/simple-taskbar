@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
+import Gio from 'gi://Gio';
+
 const BUILTIN_START_ICONS = new Map([
     ['builtin:gnome', 'gnome-start-symbolic.svg'],
     ['builtin:eleven', 'eleven-start-symbolic.svg'],
@@ -10,6 +12,7 @@ const BUILTIN_START_ICONS = new Map([
     ['builtin:macos-launchpad', 'macos-launchpad.svg'],
 ]);
 
+const APP_GRID_ICON_NAME = 'view-app-grid-symbolic';
 const DISTRO_LOCATION_PREFIX = 'distro:';
 const DISTRO_ICON_FILENAME = /^distro-[a-z0-9-]+\.(?:png|svg)$/;
 
@@ -32,4 +35,32 @@ export function bundledStartIconFile(extensionDir, location) {
     return isDistroIconFilename(distroFilename)
         ? iconsDir.get_child('distros').get_child(distroFilename)
         : null;
+}
+
+function customStartButtonGIcon(settings, extensionDir) {
+    const location = settings.get_string('start-button-custom-icon');
+    if (!location)
+        return null;
+
+    if (location === 'theme:app-grid')
+        return new Gio.ThemedIcon({name: APP_GRID_ICON_NAME});
+    if (isBundledStartIcon(location)) {
+        const file = bundledStartIconFile(extensionDir, location);
+        return file ? new Gio.FileIcon({file}) : null;
+    }
+
+    const file = location.includes('://')
+        ? Gio.File.new_for_uri(location)
+        : Gio.File.new_for_path(location);
+    return file.query_exists(null) ? new Gio.FileIcon({file}) : null;
+}
+
+export function startButtonGIcon(settings, extensionDir) {
+    const customIcon = customStartButtonGIcon(settings, extensionDir);
+    if (customIcon)
+        return customIcon;
+
+    return settings.get_boolean('windows-start-menu-enabled')
+        ? new Gio.FileIcon({file: bundledStartIconFile(extensionDir, 'builtin:gnome')})
+        : new Gio.ThemedIcon({name: APP_GRID_ICON_NAME});
 }

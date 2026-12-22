@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="docs/images/simple-taskbar-banner.png" alt="Simple Taskbar — Make GNOME your own, showing Dock, taskbar and Windows XP styles" width="100%">
+<img src="docs/images/simple-desktop-banner.png" alt="Simple Desktop — Make GNOME your own, showing Dock, taskbar and Windows XP styles" width="100%">
 
-# Simple Taskbar
+# Simple Desktop
+
+*Formerly Simple Taskbar*
 
 **Make GNOME your own — taskbar, Dock and Start Menu layouts for GNOME Shell.**
 
@@ -13,12 +15,12 @@
 
 [![Downloads](https://img.shields.io/gnome-extensions/dt/simple-taskbar@sultech?style=flat-square&color=38bdf8)](https://extensions.gnome.org/extension/10448/simple-taskbar/)
 [![GNOME Shell](https://img.shields.io/badge/GNOME-48%20--%2051-a855f7?style=flat-square&logo=gnome&logoColor=white)](https://extensions.gnome.org/extension/10448/simple-taskbar/)
-[![Stars](https://img.shields.io/github/stars/Sultech/simple-taskbar?style=flat-square&color=eab308)](https://github.com/Sultech/simple-taskbar/stargazers)
+[![Stars](https://img.shields.io/github/stars/Sultech/simple-desktop?style=flat-square&color=eab308)](https://github.com/Sultech/simple-desktop/stargazers)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-10b981?style=flat-square)](COPYING)
 
 </div>
 
-Simple Taskbar gives GNOME a familiar taskbar, an optional Dock and a Start Menu.
+Simple Desktop gives GNOME a familiar taskbar, an optional Dock and a Start Menu.
 Pin your favourite apps, preview open windows and choose a layout that suits you,
 while keeping GNOME's clock, calendar, Quick Settings and extension icons.
 Bring your desktop to life with macOS-style icon magnification and the Magic
@@ -29,8 +31,8 @@ Lamp animation when minimising and restoring windows.
   <tr>
     <td align="center">
       <a href="https://extensions.gnome.org/extension/10448/simple-taskbar/"><img
-        src="docs/images/readme-card-logo.png"
-        alt="Simple Taskbar logo"
+        src="docs/images/simple-desktop-readme-card-logo.png"
+        alt="Simple Desktop logo"
         width="56"
         align="absmiddle"></a>
       &nbsp;&nbsp;×&nbsp;&nbsp;
@@ -40,7 +42,7 @@ Lamp animation when minimising and restoring windows.
         width="56"
         align="absmiddle"></a>
       <p>
-        Recommended companion: <a href="https://github.com/Andbal23/dynamic-music-pill"><b>Dynamic Music Pill</b></a> — an adaptive media pill with visualizer and lyrics built to glide smoothly inside Simple Taskbar.
+        Recommended companion: <a href="https://github.com/Andbal23/dynamic-music-pill"><b>Dynamic Music Pill</b></a> — an adaptive media pill with visualizer and lyrics built to glide smoothly inside Simple Desktop.
       </p>
       <p>
         <a href="https://extensions.gnome.org/extension/9334/dynamic-music-pill/"><img
@@ -103,20 +105,20 @@ Lamp animation when minimising and restoring windows.
 | **macOS Dock** | A light Dock with magnification, Magic Lamp and minimized window previews. |
 | **Default GNOME Panel** | GNOME's familiar panel, with optional window buttons. |
 
-Choose your mode in **General**. Your settings are remembered when you switch
+Choose your mode on the **Modes** page. Your settings are remembered when you switch
 away and return.
 
 ## Install
 
 Install from [GNOME Extensions](https://extensions.gnome.org/extension/10448/simple-taskbar/)
-or search for **Simple Taskbar** in Extension Manager, then enable it.
+or search for **Simple Desktop** in Extension Manager, then enable it.
 
 ### Install from source
 
 To install the current source version:
 
-    git clone https://github.com/Sultech/simple-taskbar.git
-    cd simple-taskbar
+    git clone https://github.com/Sultech/simple-desktop.git
+    cd simple-desktop
     ./package.sh
     gnome-extensions install --force dist/simple-taskbar@sultech.shell-extension.zip
     gnome-extensions enable simple-taskbar@sultech
@@ -136,44 +138,36 @@ Log out and back in if GNOME Shell does not discover a newly installed extension
 
 ## Make it yours
 
-Open the preferences in Extension Manager, or right-click empty taskbar or Dock
-space and choose the settings item. Open a category to see its controls;
-cogwheels reveal additional options.
+Open the preferences in Extension Manager, or right-click empty taskbar, panel
+or Dock space and choose the settings item. Pick a page from the sidebar, or use
+the search button to jump straight to a setting. In Dock mode, pages shared by
+the panel and the Dock have a switch at the top to choose which one you edit.
 
-| Page | Where to start |
+| Page | What you'll find |
 | --- | --- |
-| **General** | Choose a mode, set up the app grid, hot edge, Alt+Tab grid and file manager, and back up your settings. |
-| **Taskbar** | Adjust the panel's appearance, apps, items and hiding behaviour. |
-| **Dock** | Customise the Dock when Dock or macOS Dock mode is selected. |
-| **Start Menu** | Choose the button, menu appearance, pinned-app options and shortcuts, and turn on Spotlight Search. |
-| **About** | Find project information, links, credits and support. |
+| **Modes** | Choose Taskbar, Dock, Default GNOME Panel, Windows XP, Windows 10 or macOS Dock, plus Overview and orientation options. |
+| **Size and Position** | Thickness, length and screen edge. |
+| **Appearance** | Theme, colours, transparency and borders. |
+| **Apps** | Icon appearance, click and hover actions, grouping and overflow, running indicators and animations. |
+| **Locations** | Folder, drive and Trash shortcuts. |
+| **Auto-hide and Dodge** | When the bar hides and how it comes back. |
+| **Taskbar Contents** | Order, visibility and spacing of the items on the bar. |
+| **Taskbar Behavior** | Scroll actions, menus, notifications and multiple monitors. |
+| **Start Menu** | The Start button, the Start Menu, Spotlight Search and their keyboard shortcuts. |
+| **Features** | Window switching, the bottom hot edge, the app grid and the file manager. |
+| **Profiles and Reset** | Export, import or reset all your settings. |
+| **About** | Project information, links, credits and support. |
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/settings-general-2026-11.png" alt="General settings with mode selection, features and backup options" width="100%">
-      <br><br><sub><b>General</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/settings-taskbar-2026-11.png" alt="Taskbar settings categories for appearance, applications and behavior" width="100%">
-      <br><br><sub><b>Taskbar</b></sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/settings-dock-2026-11.png" alt="Dock settings categories for appearance, applications and behavior" width="100%">
-      <br><br><sub><b>Dock</b></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/settings-start-menu-2026-11c.png" alt="Start Menu settings with the Start Menu and Spotlight Search switches and menu options" width="100%">
-      <br><br><sub><b>Start Menu</b></sub>
-    </td>
-  </tr>
-</table>
+Taskbar Contents and Taskbar Behavior are called Panel or Dock & Panel in the
+other modes.
+
+<p align="center">
+  <img src="docs/images/settings-2026-12.png" alt="Preferences window with the sidebar and the Modes page" width="100%">
+</p>
 
 ### Save your settings
 
-Go to **General → Profiles and Reset** to export a backup or import one later.
+Go to **Profiles and Reset** to export a backup or import one later.
 Resetting settings keeps your pinned apps and Start Menu pins.
 
 <details>
@@ -184,7 +178,7 @@ also support separate horizontal and vertical profiles, which can be disabled
 in the mode options. Start Menu pins are shared across modes.
 
 Export and import profiles containing panel settings, Dock settings and Start
-Menu pins from **General → Profiles and Reset**. Imported values outside the
+Menu pins from **Profiles and Reset**. Imported values outside the
 current setting limits return to their defaults. Reset All Settings is available
 there too and preserves taskbar favourites and Start Menu pins.
 
@@ -206,7 +200,7 @@ your own shortcut for the Start Menu.
 <details>
 <summary>All features and detailed controls</summary>
 
-The mode options on the General page let you choose whether to hide GNOME's
+The Overview options on the Modes page let you choose whether to hide GNOME's
 Overview Dash and start the session on the desktop. Startup changes apply at
 the next login. Windows XP and Windows 10 apply their own styling, with
 conflicting controls disabled while active.
@@ -215,7 +209,7 @@ Default GNOME Panel mode can show labelled running windows on horizontal
 panels, with their own icon, interaction and indicator settings. In Dock mode,
 the GNOME panel and Dock have separate Overview options.
 
-Simple Taskbar follows GNOME's application favourites and their order, so
+Simple Desktop follows GNOME's application favourites and their order, so
 pinning anywhere updates the taskbar, the Dock and GNOME's own Dash together.
 
 ### Applications
@@ -281,7 +275,7 @@ pinning anywhere updates the taskbar, the Dock and GNOME's own Dash together.
 - **Dynamic transparency** for the taskbar and Dock independently, based on all windows,
   the focused application's windows, the focused window or maximized windows, with adjustable
   trigger distance, transparency when no window matches, and animation duration
-- **Blur My Shell** translucency and blur on primary and secondary panels, with Simple Taskbar's own background as the fallback on secondary panels
+- **Blur My Shell** translucency and blur on primary and secondary panels, with Simple Desktop's own background as the fallback on secondary panels
 
 ### Behaviour
 
@@ -291,7 +285,7 @@ pinning anywhere updates the taskbar, the Dock and GNOME's own Dash together.
   reveal while the Overview is open, and an option to limit reveal to a dynamic or floating taskbar's own edge
 - **Hot edge** at the bottom that toggles Overview, with adjustable activation pressure and an optional ripple
 - **App Grid layout** — automatic sizing or custom dimensions of 2–12 columns and 2–10 rows,
-  available under **General → App Grid**
+  alphabetical sorting and a switch to turn folders off, available under **Features → App Grid**
 - **Scroll over empty space** to switch workspace, cycle windows or change volume, with an adjustable delay
 - **Ignore natural scrolling** on the taskbar, the Dock, window previews, the volume icon and Quick Settings sliders
 - **Application volume mixer** in Quick Settings for individual streams, going above 100% when GNOME's over-amplification is on
@@ -320,7 +314,7 @@ Menu (Quick Settings, volume, network and power), Clock and Show Desktop.
 - **Folder Menu** opens files from a chosen directory with their default applications
 - **Show Desktop** minimises visible windows and restores them on the next click. By default,
   restoring a window yourself cancels the saved group, so the next click hides visible windows
-  again. Turn off **Cancel Show Desktop When a Window Is Restored** in its cogwheel to keep
+  again. Turn off **Cancel When a Window Is Restored** in the Show Desktop item's options to keep
   restoring the remaining hidden windows
 - **Show Desktop appearance** — adjustable button width, an invisible-button option and a custom separator colour
 - **Reset All Settings** restores defaults without touching taskbar favourites or Start Menu pins
@@ -382,7 +376,7 @@ Explorer, Run and Desktop.
 
 Spotlight Search is an optional search bar that opens in the middle of the
 screen with Super+Space, alongside the Start Menu or the GNOME app grid. Turn it
-on under **Start Menu → Spotlight Search**. It shows results from every GNOME
+on under **Start Menu → General**. It shows results from every GNOME
 search provider as you type and follows the Start Menu's theme, transparency and
 running indicator settings. While it is on, it takes Super+Space over from
 GNOME's input source switching and gives it back when turned off. The shortcut
@@ -404,25 +398,25 @@ the selected window when Alt is released.
 
 ## Using other extensions
 
-Simple Taskbar supports Blur My Shell styling and blur. Compatible desktop-icon
+Simple Desktop supports Blur My Shell styling and blur. Compatible desktop-icon
 extensions also let you add desktop shortcuts from the Start Menu.
 
-When V-Shell is enabled, Simple Taskbar leaves the app grid layout and Overview
+When V-Shell is enabled, Simple Desktop leaves the app grid layout and Overview
 window caption spacing to V-Shell, and keeps Super for the Start Menu.
 
-Dash to Panel is disabled while Simple Taskbar is active. Dash to Dock and
+Dash to Panel is disabled while Simple Desktop is active. Dash to Dock and
 Ubuntu Dock remain available in Default GNOME Panel mode, but are disabled in
 the other modes.
 
 ## Privacy
 
-Simple Taskbar does not collect telemetry or access the network. GNOME's search
+Simple Desktop does not collect telemetry or access the network. GNOME's search
 providers handle their own results; some can copy result text to the clipboard
 when you activate a result.
 
 ## Remove
 
-Disable Simple Taskbar and uninstall it through Extension Manager or the
+Disable Simple Desktop and uninstall it through Extension Manager or the
 GNOME Extensions app.
 
 <details>
@@ -490,6 +484,6 @@ scripts, translation sources and generated schema binaries are left out.
 
 ## Licence
 
-Simple Taskbar is distributed under
+Simple Desktop is distributed under
 [GPL-2.0-or-later](COPYING). Bundled third-party icon credits and trademark
 notices are listed in [ASSET-CREDITS.md](ASSET-CREDITS.md).

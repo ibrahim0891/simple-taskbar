@@ -52,6 +52,10 @@
       <default>false</default>
       <summary>Hide the panel when selected windows overlap it</summary>
     </key>
+    <key name="panel-stop-windows-enabled" type="b">
+      <default>false</default>
+      <summary>Stop dragged windows at the panel instead of letting them slide behind it</summary>
+    </key>
     <key name="panel-dodge-windows-mode" type="s">
       <choices>
         <choice value="all-windows"/>
@@ -966,7 +970,7 @@
     </key>
     <key name="super-number-keybindings-enabled" type="b">
       <default>true</default>
-      <summary>Use Simple Taskbar behavior for Super+1 through Super+9</summary>
+      <summary>Use Simple Desktop behavior for Super+1 through Super+9</summary>
     </key>
     <key name="application-click-action" type="s">
       <choices>
@@ -1180,6 +1184,10 @@
       <summary>Spacing between Quick Settings status icons</summary>
       <description>Use -1 for the GNOME default or 0 through 20 for an explicit pixel value; ignored while the Windows XP Theme is enabled</description>
     </key>
+    <key name="subtle-screen-indicators" type="b">
+      <default>true</default>
+      <summary>Show the screen sharing and recording indicators as tinted icons without a filled background</summary>
+    </key>
     <key name="start-button-padding" type="i">
       <range min="0" max="20"/>
       <default>2</default>
@@ -1218,6 +1226,15 @@
       <default>'day-month-year'</default>
       <summary>Date order in the Windows-style clock</summary>
     </key>
+    <key name="clock-date-separator" type="s">
+      <choices>
+        <choice value="slash"/>
+        <choice value="dot"/>
+        <choice value="dash"/>
+      </choices>
+      <default>'slash'</default>
+      <summary>Date separator in the Windows-style clock</summary>
+    </key>
     <key name="windows-start-menu-enabled" type="b">
       <default>true</default>
       <summary>Replace the GNOME applications view with an Eleven-style Start Menu</summary>
@@ -1239,6 +1256,15 @@
       <range min="2" max="10"/>
       <default>4</default>
       <summary>Rows in the GNOME app grid</summary>
+    </key>
+    <key name="app-grid-sort-alphabetically" type="b">
+      <default>false</default>
+      <summary>Keep the GNOME app grid sorted alphabetically</summary>
+    </key>
+    <key name="app-grid-folders-enabled" type="b">
+      <default>true</default>
+      <summary>Show app folders in the GNOME app grid</summary>
+      <description>When disabled, apps from folders appear as normal icons; the folders themselves are kept</description>
     </key>
     <key name="start-menu-show-locations" type="b">
       <default>false</default>
@@ -1465,6 +1491,10 @@
     <key name="tray-overflow-enabled" type="b">
       <default>true</default>
       <summary>Collect application tray icons behind a panel arrow</summary>
+    </key>
+    <key name="tray-overflow-visible-icons" type="as">
+      <default>[]</default>
+      <summary>Tray icons kept on the panel instead of behind the arrow</summary>
     </key>
     <child name="dock" schema="org.gnome.shell.extensions.simple-taskbar-dev.dock"/>
     <child name="default-panel" schema="org.gnome.shell.extensions.simple-taskbar-dev.default-panel"/>

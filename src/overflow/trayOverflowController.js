@@ -3,6 +3,7 @@
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
@@ -24,8 +25,6 @@ import {shellMenusUseLightTheme} from '../themeUtils.js';
 import {setStylePseudoClass} from '../shared/styleUtils.js';
 
 export const TRAY_OVERFLOW_ROLE = 'simple-taskbar-tray-overflow';
-const TRAY_ROLE_PREFIXES = ['appindicator-', 'ubuntu-appindicator-'];
-const TRAY_TYPE_NAMES = ['IndicatorStatusIcon', 'IndicatorTrayIcon'];
 const RESCAN_DELAY = 120;
 const GRID_MAX_COLUMNS = 5;
 const LIGHT_MENU_CLASS = 'simple-taskbar-tray-overflow-light';
@@ -33,6 +32,8 @@ const XP_POPUP_OFFSET_CLASS = 'simple-taskbar-xp-popup-offset';
 const TRAY_INDICATOR_STYLE =
     '-natural-hpadding: 0px; -minimum-hpadding: 0px;';
 const SHELL_VERSION = parseInt(Config.PACKAGE_VERSION);
+const VISIBLE_ICONS_KEY = 'tray-overflow-visible-icons';
+const SNAP_BACK_ANIMATION_TIME = 200;
 
 export class TrayOverflowController {
     constructor(settings) {
@@ -50,6 +51,11 @@ export class TrayOverflowController {
         this._alignBeforeUpdateId = 0;
         this._menuRaiseIndicator = null;
         this._stashed = new Map();
+        this._kept = new Map();
+        this._cursorTracker = global.backend.get_cursor_tracker();
+        this._press = null;
+        this._drag = null;
+        this._snapBackClones = new Set();
     }
 
     enable() {
@@ -101,6 +107,7 @@ export class TrayOverflowController {
         );
         this._settings.connectObject(
             'changed::tray-overflow-enabled', () => this._sync(),
+            `changed::${VISIBLE_ICONS_KEY}`, () => this._sync(),
             'changed::windows-xp-theme-enabled',
             () => this._syncPanelPosition(),
             this
@@ -145,6 +152,11 @@ export class TrayOverflowController {
             this._alignBeforeUpdateId = 0;
         }
         this._menuRaiseIndicator = null;
+        this._stopPressTracking();
+        if (this._drag)
+            this._endDrag(null);
+        for (const clone of [...this._snapBackClones])
+            clone.remove_all_transitions();
         this._menu.disconnectObject(this);
         this._button.menu.disconnectObject(this);
         this._menu.actor.disconnectObject(this);
@@ -157,6 +169,7 @@ export class TrayOverflowController {
         this._outsideClickGesture = null;
 
         this._releaseAll();
+        this._unwatchAllKept();
 
         if (this._menu) {
             this._menuManager.removeMenu(this._menu);
@@ -172,6 +185,7 @@ export class TrayOverflowController {
         }
         this._button = null;
         this._icon = null;
+        this._cursorTracker = null;
         this._settings = null;
     }
 
@@ -203,7 +217,7 @@ export class TrayOverflowController {
     }
 
     get menuIsOpen() {
-        if (this._menu.isOpen)
+        if (this._menu.isOpen || this._drag)
             return true;
 
         return [...this._stashed.values()].some(
@@ -372,9 +386,11 @@ export class TrayOverflowController {
         if (!this._settings.get_boolean('tray-overflow-enabled'))
             return;
 
-        for (const [role, indicator] of Object.entries(Main.panel.statusArea)) {
-            if (this._isTrayIndicator(role, indicator) &&
+        for (const indicator of Object.values(Main.panel.statusArea)) {
+            if (this._isTrayIndicator(indicator) &&
                 indicator.container === container) {
+                if (this._isKept(indicator))
+                    break;
                 // The container belongs to another extension, whose own
                 // handlers run from hide(). Ubuntu AppIndicator dereferences
                 // a null SettingsManager while it is mid-disable, which would
@@ -434,7 +450,8 @@ export class TrayOverflowController {
         return indicator._indicator.supportsActivation !== false;
     }
 
-    _handleIndicatorCapturedEvent(entry, event) {
+    _handleIndicatorCapturedEvent(role, entry, event) {
+        this._trackPress(role, entry.indicator, event);
         if (event.type() !== Clutter.EventType.BUTTON_PRESS ||
             event.get_button() !== Clutter.BUTTON_PRIMARY)
             return Clutter.EVENT_PROPAGATE;
@@ -520,25 +537,28 @@ export class TrayOverflowController {
         return Clutter.EVENT_PROPAGATE;
     }
 
-    _isTrayIndicator(role, indicator) {
-        if (role === TRAY_OVERFLOW_ROLE)
+    _isTrayIndicator(indicator) {
+        switch (indicator.constructor.name) {
+        case 'IndicatorStatusIcon':
+            return Boolean(indicator.icon && indicator.icon._indicator);
+        case 'IndicatorTrayIcon':
+            return indicator.isReady();
+        default:
             return false;
-        const typeName = indicator.constructor.name;
-        if (typeName === 'IndicatorStatusIcon' &&
-            (!indicator.icon || !indicator.icon._indicator))
-            return false;
-        if (typeName === 'IndicatorTrayIcon' && !indicator.isReady())
-            return false;
-        if (TRAY_ROLE_PREFIXES.some(prefix => role.startsWith(prefix)))
-            return true;
-        return TRAY_TYPE_NAMES.includes(typeName);
+        }
     }
 
     _sync() {
         if (!this._settings.get_boolean('tray-overflow-enabled')) {
             this._releaseAll();
+            this._unwatchAllKept();
             this._syncButtonVisibility(false);
             return;
+        }
+
+        for (const [role, {indicator}] of [...this._stashed]) {
+            if (this._isKept(indicator))
+                this._release(role);
         }
 
         const panelBoxes = [
@@ -555,15 +575,21 @@ export class TrayOverflowController {
         const indicatorsByContainer = new Map();
         for (const [role, indicator] of Object.entries(Main.panel.statusArea)) {
             if (!this._stashed.has(role) &&
-                this._isTrayIndicator(role, indicator))
+                this._isTrayIndicator(indicator))
                 indicatorsByContainer.set(indicator.container, [role, indicator]);
         }
 
         for (const box of panelBoxes) {
             for (const container of box.get_children()) {
                 const entry = indicatorsByContainer.get(container);
-                if (entry)
+                if (!entry)
+                    continue;
+                if (this._isKept(entry[1])) {
+                    this._watchKept(...entry);
+                } else {
+                    this._unwatchKept(entry[0]);
                     this._stash(...entry);
+                }
             }
         }
 
@@ -571,10 +597,220 @@ export class TrayOverflowController {
             if (!Main.panel.statusArea[role])
                 this._release(role);
         }
+        for (const role of [...this._kept.keys()]) {
+            if (Main.panel.statusArea[role] !== this._kept.get(role))
+                this._unwatchKept(role);
+        }
 
-        this._syncButtonVisibility([...this._stashed.values()]
-            .some(({indicator}) => indicator.visible));
+        this._syncButtonVisibility(this._hasVisibleStashedIcon());
         this._syncTheme();
+    }
+
+    _iconKey(indicator) {
+        if (indicator.constructor.name === 'IndicatorTrayIcon')
+            return `legacy:${indicator._icon.wm_class}`;
+
+        const {id, title} = indicator._indicator;
+        return `${title ?? ''}:${(id ?? '').replace(/[-_]?\d+$/, '')}`;
+    }
+
+    _isKept(indicator) {
+        return this._settings.get_strv(VISIBLE_ICONS_KEY)
+            .includes(this._iconKey(indicator));
+    }
+
+    _setKept(indicator, kept) {
+        const key = this._iconKey(indicator);
+        const keys = this._settings.get_strv(VISIBLE_ICONS_KEY)
+            .filter(candidate => candidate !== key);
+        if (kept)
+            keys.push(key);
+        this._settings.set_strv(VISIBLE_ICONS_KEY, keys);
+    }
+
+    _watchKept(role, indicator) {
+        if (this._kept.get(role) === indicator)
+            return;
+
+        this._unwatchKept(role);
+        this._kept.set(role, indicator);
+        indicator.container.show();
+        indicator.connectObject(
+            'captured-event',
+            (_indicator, event) => {
+                this._trackPress(role, indicator, event);
+                return Clutter.EVENT_PROPAGATE;
+            },
+            'destroy', () => this._kept.delete(role),
+            this
+        );
+    }
+
+    _unwatchKept(role) {
+        const indicator = this._kept.get(role);
+        if (!indicator)
+            return;
+
+        this._kept.delete(role);
+        indicator.disconnectObject(this);
+    }
+
+    _unwatchAllKept() {
+        for (const role of [...this._kept.keys()])
+            this._unwatchKept(role);
+    }
+
+    _trackPress(role, indicator, event) {
+        const type = event.type();
+        if (type === Clutter.EventType.BUTTON_RELEASE) {
+            this._stopPressTracking();
+            return;
+        }
+        if (type !== Clutter.EventType.BUTTON_PRESS ||
+            event.get_button() !== Clutter.BUTTON_PRIMARY || this._drag)
+            return;
+
+        this._stopPressTracking();
+        const [x, y] = event.get_coords();
+        this._press = {role, indicator, x, y};
+        this._cursorTracker.connectObject(
+            'position-invalidated', () => this._onPressMotion(),
+            this
+        );
+    }
+
+    _stopPressTracking() {
+        this._press = null;
+        this._cursorTracker.disconnectObject(this);
+    }
+
+    _onPressMotion() {
+        const [x, y, mods] = global.get_pointer();
+        if (!(mods & Clutter.ModifierType.BUTTON1_MASK)) {
+            this._stopPressTracking();
+            return;
+        }
+
+        const {role, indicator, x: startX, y: startY} = this._press;
+        const threshold = St.Settings.get().drag_threshold;
+        if (Math.abs(x - startX) < threshold && Math.abs(y - startY) < threshold)
+            return;
+
+        this._stopPressTracking();
+        if (Main.panel.statusArea[role] === indicator)
+            this._beginDrag(role, indicator, x, y);
+    }
+
+    _beginDrag(role, indicator, x, y) {
+        indicator._waitDoubleClickPromise?.cancel();
+        closePopupMenu(indicator.menu, false);
+        indicator.remove_style_pseudo_class('active');
+
+        const [sourceX, sourceY] = indicator.get_transformed_position();
+        const [width, height] = indicator.allocation.get_size();
+        const clone = new Clutter.Clone({
+            source: indicator,
+            x: sourceX,
+            y: sourceY,
+            width,
+            height,
+        });
+        Main.uiGroup.add_child(clone);
+        Shell.util_set_hidden_from_pick(clone, true);
+
+        const eventActor = new Clutter.Actor({reactive: true});
+        Main.uiGroup.add_child(eventActor);
+        eventActor.connectObject(
+            'event', (_actor, event) => this._onDragEvent(event),
+            this
+        );
+
+        this._drag = {
+            role,
+            indicator,
+            fromOverflow: this._stashed.has(role),
+            clone,
+            eventActor,
+            offsetX: sourceX - x,
+            offsetY: sourceY - y,
+            grab: Main.pushModal(eventActor),
+        };
+        indicator.opacity = 128;
+        if (!this._drag.fromOverflow)
+            this._syncButtonVisibility(true);
+    }
+
+    _onDragEvent(event) {
+        const type = event.type();
+        if (type === Clutter.EventType.MOTION) {
+            const [x, y] = event.get_coords();
+            const {clone, offsetX, offsetY, fromOverflow} = this._drag;
+            clone.set_position(x + offsetX, y + offsetY);
+            if (!fromOverflow) {
+                setStylePseudoClass(this._button, 'active',
+                    this._dropTarget(x, y) === 'overflow');
+            }
+        } else if (type === Clutter.EventType.BUTTON_RELEASE &&
+            event.get_button() === Clutter.BUTTON_PRIMARY) {
+            this._endDrag(event.get_coords());
+        } else if (type === Clutter.EventType.KEY_PRESS &&
+            event.get_key_symbol() === Clutter.KEY_Escape) {
+            this._endDrag(null);
+        }
+        return Clutter.EVENT_STOP;
+    }
+
+    _dropTarget(x, y) {
+        const target = global.stage.get_actor_at_pos(Clutter.PickMode.ALL, x, y);
+        if (this._button.container.contains(target))
+            return 'overflow';
+        if (Main.panel.contains(target))
+            return 'panel';
+        return null;
+    }
+
+    _endDrag(coords) {
+        const {role, indicator, fromOverflow, clone, eventActor, grab} = this._drag;
+        this._drag = null;
+        const target = coords ? this._dropTarget(...coords) : null;
+        Main.popModal(grab);
+        eventActor.disconnectObject(this);
+        eventActor.destroy();
+        setStylePseudoClass(this._button, 'active', this._menu.isOpen);
+        if (!fromOverflow)
+            this._syncButtonVisibility(this._hasVisibleStashedIcon());
+
+        if (Main.panel.statusArea[role] !== indicator) {
+            clone.destroy();
+            return;
+        }
+
+        indicator.opacity = 255;
+        if (target === (fromOverflow ? 'panel' : 'overflow')) {
+            clone.destroy();
+            if (fromOverflow)
+                closePopupMenu(this._menu);
+            this._setKept(indicator, fromOverflow);
+            return;
+        }
+
+        const [x, y] = indicator.get_transformed_position();
+        this._snapBackClones.add(clone);
+        clone.ease({
+            x,
+            y,
+            duration: SNAP_BACK_ANIMATION_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onStopped: () => {
+                this._snapBackClones.delete(clone);
+                clone.destroy();
+            },
+        });
+    }
+
+    _hasVisibleStashedIcon() {
+        return [...this._stashed.values()]
+            .some(({indicator}) => indicator.visible);
     }
 
     _recordOrigin(parent, container) {
@@ -607,7 +843,7 @@ export class TrayOverflowController {
     }
 
     _stash(role, indicator) {
-        if (!this._isTrayIndicator(role, indicator))
+        if (!this._isTrayIndicator(indicator))
             return;
 
         const container = indicator.container;
@@ -640,7 +876,7 @@ export class TrayOverflowController {
         indicator.connectObject(
             'captured-event',
             (_indicator, event) =>
-                this._handleIndicatorCapturedEvent(entry, event),
+                this._handleIndicatorCapturedEvent(role, entry, event),
             this
         );
 
@@ -749,7 +985,8 @@ export class TrayOverflowController {
         }
         this._menu.actor.set_width(-1);
         this._menu.actor.set_height(-1);
-        this._syncButtonVisibility(cells.length > 0);
+        this._syncButtonVisibility(cells.length > 0 ||
+            Boolean(this._drag && !this._drag.fromOverflow));
     }
 
     _releaseAll() {

@@ -12,6 +12,7 @@ import {
 
 const BLUR_MY_SHELL_ROUNDED_PIPELINE = 'pipeline_default_rounded';
 const BLUR_MY_SHELL_DOCK_BLUR_VERSION = 76;
+const BLUR_MY_SHELL_PIPELINE_TINT_VERSION = 80;
 const DOCK_BLUR_TARGET_NAME = 'SimpleTaskbarDock';
 const DOCK_PANEL_BLUR_NAME = 'panelBox';
 export const DOCK_BOX_NAME = 'simpleTaskbarDockBox';
@@ -61,6 +62,11 @@ export function syncPanelBlurCornerRadius(panel, radius) {
     if (!actors)
         return;
 
+    if (actors.static_blur && !actors.bg_manager) {
+        syncStaticBlurCornerRadius(actors.widgets.background, radius);
+        return;
+    }
+
     const pipeline = actors.bg_manager._bms_pipeline;
     if (actors.rounded_pipeline) {
         actors.rounded_pipeline.getRadius = () => radius;
@@ -96,6 +102,13 @@ export function syncPanelBlurCornerRadius(panel, radius) {
     pipeline.effect.unscaled_corner_radius = radius;
 }
 
+function syncStaticBlurCornerRadius(background, radius) {
+    background.getRadius = () => radius;
+    if (background.own)
+        background.own.roundedPipeline.getRadius = background.getRadius;
+    background.updateCorners();
+}
+
 export function getPanelBlur() {
     const panelBlur = global.blur_my_shell?._panel_blur;
     return panelBlur?.enabled ? panelBlur : null;
@@ -103,6 +116,11 @@ export function getPanelBlur() {
 
 function blurMyShellVersion() {
     return Main.extensionManager.lookup(BLUR_MY_SHELL_UUID).metadata.version;
+}
+
+export function blurMyShellTintsWithPipelines() {
+    return Boolean(global.blur_my_shell) &&
+        blurMyShellVersion() >= BLUR_MY_SHELL_PIPELINE_TINT_VERSION;
 }
 
 export function panelBlurSuitsDock() {

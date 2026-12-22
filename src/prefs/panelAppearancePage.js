@@ -13,23 +13,18 @@ import {
     WINDOWS_XP_ICON_SPACING,
 } from '../shared/windowsXpTheme.js';
 import {setPanelPosition} from '../shared/panelModeProfiles.js';
+import {dynamicTaskbarEnabled} from '../shared/panelModeSettings.js';
 import {
-    TASKBAR_GEOMETRY_KEYS,
-    dynamicTaskbarEnabled,
-    floatingTaskbarEnabled,
-    taskbarGeometryEnabled,
-} from '../shared/panelModeSettings.js';
-import {createSwitchExpanderRow} from './preferencesWidgets.js';
-import {
+    addBackgroundRows,
     addBordersGroup,
-    addCustomColorRows,
-    addThemeRows,
+    addThemeCards,
     addTransparencyRows,
 } from './panelPreferenceRows.js';
 import {createPanelThicknessSizing} from './panelThicknessSizing.js';
-import {addChoiceCards, drawTaskbarEdge, edgeChoices} from './choiceCards.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 import {addSliderRow} from './sliderRow.js';
-import {addFloatingPanelRow} from './floatingPanelRow.js';
+import {bindPanelLabels} from './panelLabels.js';
+import {addBarAxisIcon, addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
 
 const PANEL_HEIGHT_FOLLOW_KEY = 'panel-height-follow-icon-size';
 
@@ -40,142 +35,63 @@ export function addPanelAppearancePage({
     connectSettings,
     createSettings,
     blurMyShellPanelBlurEnabled,
-    iconSizeRow,
+    blurMyShellPanelColorBlocked,
+    previewTheme,
     iconSpacingRow,
-    iconEdgePaddingRow,
     appAlignmentRow,
-    combineAppButtonsRow,
-    syncLabelSensitivity,
 }) {
-    const panelPositionGroup = sizePage.addGroup({
-        title: _('Taskbar Position'),
-        description: _('Place the taskbar at a screen edge'),
-    });
-    const panelPositionCards = addChoiceCards(panelPositionGroup, {
-        choices: edgeChoices(edge => drawTaskbarEdge(edge, () => ({
-            short: dynamicTaskbarEnabled(settings),
-            floating: floatingTaskbarEnabled(settings),
-        }))),
-        onSelected: position => {
+    const barLayout = addBarLayoutRows(sizePage, settings, connectSettings, {
+        dock: false,
+        previewTheme,
+        setPosition: position => {
             const positionSettings = createSettings();
             positionSettings.delay();
             setPanelPosition(positionSettings, position);
             positionSettings.apply();
         },
-        connectSettings,
     });
-    const syncPanelPositionCards = () => {
-        panelPositionCards.setActive(settings.get_string('panel-position'));
-    };
-    connectSettings(settings, 'changed::panel-position', syncPanelPositionCards);
-    syncPanelPositionCards();
-    for (const key of TASKBAR_GEOMETRY_KEYS)
-        connectSettings(settings, `changed::${key}`, panelPositionCards.redraw);
 
-    const panelAppearanceGroup = sizePage.addGroup({
-        title: _('Thickness'),
-        description: _('Choose how thick the taskbar is'),
-    });
-    const layoutGroup = sizePage.addGroup({
-        title: _('Panel Layout'),
-        description: _('Choose dynamic sizing and floating independently'),
-    });
-    const dynamicExpander = createSwitchExpanderRow(settings, {
-        title: _('Dynamic Panel Mode'),
-        subtitle: _('Size the taskbar to its contents and expand as items are added'),
-        getKey: () => 'taskbar-dynamic',
-    }, connectSettings);
-    layoutGroup.add(dynamicExpander);
-    const addDynamicRow = row => dynamicExpander.add_row(row);
-    addSliderRow(null, settings, {
-        key: 'taskbar-max-length',
-        unit: '%',
-        title: _('Maximum Taskbar Length'),
-        subtitle: _('Limit the dynamic taskbar to this percentage of the monitor length'),
-        lower: 1,
-        upper: 90,
-        addRow: addDynamicRow,
-    }, connectSettings);
-    const highlightEdgeGapRow = addSliderRow(null, settings, {
-        key: 'taskbar-highlight-edge-gap',
-        unit: 'px',
-        title: _('Highlight Edge Gap'),
-        subtitle: _('Space between the highlight and the edges of the dynamic taskbar'),
-        lower: 0,
-        upper: 16,
-        addRow: addDynamicRow,
-    }, connectSettings);
-    const syncHighlightEdgeGapRow = () => {
-        const defaultPanel = settings.get_boolean('default-gnome-panel');
-        highlightEdgeGapRow.sensitive = !defaultPanel;
-        highlightEdgeGapRow.subtitle = defaultPanel
-            ? _('Not used in Default GNOME Panel mode, where Panel Height sets the thickness')
-            : _('Space between the highlight and the edges of the dynamic taskbar');
-    };
-    connectSettings(settings, 'changed::default-gnome-panel', syncHighlightEdgeGapRow);
-    syncHighlightEdgeGapRow();
-    addFloatingPanelRow(layoutGroup, settings, connectSettings, false);
-    const sidePaddingRow = addSliderRow(layoutGroup, settings, {
-        key: 'taskbar-side-padding',
-        unit: 'px',
-        title: _('Side Padding'),
-        subtitle: _('Space inside both ends of the dynamic or floating taskbar'),
-        lower: 0,
-        upper: 64,
-    }, connectSettings);
-    const fullWidthSidePaddingRow = addSliderRow(layoutGroup, settings, {
-        key: 'taskbar-full-width-side-padding',
-        unit: 'px',
-        title: _('Side Padding'),
-        subtitle: _('Space inside both ends of the full-width taskbar'),
-        lower: 0,
-        upper: 64,
-    }, connectSettings);
-    const cornerRadiusRow = addSliderRow(layoutGroup, settings, {
-        key: 'taskbar-corner-radius',
-        title: _('Corner Radius'),
-        subtitle: _('Round the corners of the dynamic or floating taskbar'),
-        lower: 0,
-        upper: 64,
-    }, connectSettings);
-    const syncFloatingControls = () => {
-        layoutGroup.sensitive = !settings.get_boolean('windows-xp-theme-enabled');
-        const geometryEnabled = taskbarGeometryEnabled(settings);
-        sidePaddingRow.visible = geometryEnabled;
-        fullWidthSidePaddingRow.visible = !geometryEnabled;
-        cornerRadiusRow.sensitive = geometryEnabled;
-    };
-    for (const key of TASKBAR_GEOMETRY_KEYS)
-        connectSettings(settings, `changed::${key}`, syncFloatingControls);
-    syncFloatingControls();
-
-    const panelHeightFollowSubtitle = _('Keep the taskbar only as thick as its icons need');
     const {
         followSwitch: panelHeightFollowSwitch,
         followsIcons: panelHeightFollowsIcons,
     } = createPanelThicknessSizing(settings, connectSettings, {
         heightKey: 'panel-height',
         followKey: PANEL_HEIGHT_FOLLOW_KEY,
-        followSubtitle: panelHeightFollowSubtitle,
+        followSubtitle: '',
         isActive: () => !settings.get_boolean('default-gnome-panel') &&
             !settings.get_boolean('windows-xp-theme-enabled') &&
             !dynamicTaskbarEnabled(settings),
     });
-    panelAppearanceGroup.add(panelHeightFollowSwitch);
 
-    const panelHeightSubtitle = _('Oversized icons shrink automatically when the taskbar is reduced');
     const panelHeightRow = addSliderRow(
-        panelAppearanceGroup,
+        barLayout.size,
         settings,
         {
             key: 'panel-height',
-            title: _('Taskbar Thickness'),
-            subtitle: panelHeightSubtitle,
+            title: _('Thickness'),
+            subtitle: '',
             lower: MIN_PANEL_HEIGHT,
             upper: MAX_PANEL_HEIGHT,
+            curve: 2,
         },
         connectSettings
     );
+    bindPanelLabels(settings, connectSettings, [
+        [panelHeightRow, 'tooltip_text', [
+            _('Oversized icons shrink automatically when the taskbar is reduced'),
+            _('Oversized icons shrink automatically when the panel is reduced'),
+        ]],
+        [panelHeightFollowSwitch, 'tooltip_text', [
+            _('Keep the taskbar only as thick as its icons need'),
+            _('Keep the panel only as thick as its icons need'),
+        ]],
+    ]);
+    addBarAxisIcon(panelHeightRow, settings, connectSettings, 'panel-position', ['object-flip-vertical-symbolic', 'object-flip-horizontal-symbolic']);
+    barLayout.size.add(addIcon(panelHeightFollowSwitch, 'zoom-fit-best-symbolic'));
+    addShapeSizeRows(sizePage, barLayout.size, settings, connectSettings, {
+        dock: false,
+        highlightAvailable: () => !settings.get_boolean('default-gnome-panel'),
+    });
     const syncWindowsXpTheme = () => {
         const enabled = settings.get_boolean(
             'windows-xp-theme-enabled'
@@ -200,28 +116,14 @@ export function addPanelAppearancePage({
         const iconSpacing = settings.get_int('icon-spacing');
         if (iconSpacingRow.get_value() !== iconSpacing)
             iconSpacingRow.set_value(iconSpacing);
-        iconSizeRow.sensitive = !enabled;
-        iconSpacingRow.sensitive = !enabled;
-        iconEdgePaddingRow.sensitive = !enabled;
         const defaultPanel = settings.get_boolean('default-gnome-panel');
         const dynamic = dynamicTaskbarEnabled(settings);
-        panelHeightFollowSwitch.sensitive = !enabled && !defaultPanel && !dynamic;
-        if (defaultPanel)
-            panelHeightFollowSwitch.subtitle = _('Not available with the Default GNOME Panel: set the Taskbar Thickness below and the window icons resize to fit');
-        else if (dynamic)
-            panelHeightFollowSwitch.subtitle = _('Unavailable in Dynamic Panel Mode, which always matches the thickness to the icon size');
-        else
-            panelHeightFollowSwitch.subtitle = panelHeightFollowSubtitle;
-        panelHeightRow.subtitle = dynamic && !enabled && !defaultPanel
-            ? _('Unavailable in Dynamic Panel Mode: change the Icon Size to make the taskbar bigger')
-            : panelHeightSubtitle;
-        panelHeightRow.sensitive = !enabled && !dynamic && !panelHeightFollowsIcons();
-        panelPositionGroup.sensitive = !enabled;
-        appAlignmentRow.sensitive = !enabled && !dynamicTaskbarEnabled(settings) &&
+        panelHeightFollowSwitch.visible = !defaultPanel && !dynamic;
+        panelHeightRow.visible = !dynamic;
+        setUnavailableReason(panelHeightRow, panelHeightFollowsIcons() ? _('Set by Match Thickness to Icon Size') : '');
+        appAlignmentRow.visible = !dynamic &&
             (!settings.get_boolean('dock-mode') ||
                 settings.get_boolean('dock-panel-mode'));
-        combineAppButtonsRow.sensitive = true;
-        syncLabelSensitivity();
     };
     for (const key of [
         'windows-xp-theme-enabled',
@@ -242,82 +144,42 @@ export function addPanelAppearancePage({
         'app-alignment',
         'start-button-position',
         'use-pinned-apps-as-launchers',
-        'combine-app-buttons-mode',
-        'hide-app-labels',
     ])
         connectSettings(settings, `changed::${key}`, syncWindowsXpTheme);
     syncWindowsXpTheme();
 
-    const themeGroup = appearancePage.addGroup({
-        title: _('Theme and Styling'),
-        description: _(
-            'Choose the taskbar theme, colours, gradient, and text appearance'
-        ),
-    });
-
+    addBarPreview(appearancePage, settings, connectSettings, {dock: false, previewTheme});
     const blockedText = _('Disable Blur My Shell panel blur to use this option');
-    const windowsXpEnabled = () => settings.get_boolean('windows-xp-theme-enabled');
-    const {followSwitch: followSystemThemeSwitch, themeRow: panelThemeRow} = addThemeRows(
-        themeGroup, settings, connectSettings, {
-            keyPrefix: '',
-            followSubtitle: _('Match the active GNOME Shell theme, independently of application colours'),
-            themeTitle: _('Taskbar Theme'),
-            onFollowChanged: () => syncPanelThemeControls(),
-        });
-
-    const transparencyGroup = appearancePage.addGroup({
-        title: _('Transparency'),
-        description: _('Control the taskbar background transparency'),
-    });
-    const transparency = addTransparencyRows(transparencyGroup, settings, connectSettings, {
+    addThemeCards(appearancePage, settings, connectSettings, {
         keyPrefix: '',
-        switchSubtitle: _('Make the taskbar background transparent'),
-        optionsTitle: _('Dynamic Transparency Options'),
-        onChanged: () => updatePanelTransparencyControls(),
+        tooltip: _('System matches the active GNOME Shell theme, independently of application colours'),
     });
-    const updatePanelTransparencyControls = () => {
-        transparencyGroup.sensitive = !windowsXpEnabled();
-        transparency.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
-    };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', updatePanelTransparencyControls);
-    updatePanelTransparencyControls();
-
-    const customColor = addCustomColorRows(themeGroup, settings, connectSettings, {
+    const colors = addCardGroup(appearancePage, {title: _('Background')});
+    const customColor = addBackgroundRows(colors, settings, connectSettings, {
         keyPrefix: '',
-        switchTitle: _('Custom Taskbar Color'),
-        colorTitle: _('Taskbar Color'),
-        gradientTitle: _('Use Taskbar Gradient'),
-        gradientSubtitle: _('Blend the taskbar color with a second color'),
-        gradientColorTitle: _('Taskbar Gradient Color'),
-        gradientDirectionTitle: _('Taskbar Gradient Direction'),
-        textColorTitle: _('Taskbar Text Color'),
-        textColorSubtitle: _('White text uses the dark taskbar theme; black text uses the light taskbar theme'),
-        onChanged: () => updateCustomPanelColorControls(),
+        textColorTooltip: [
+            _('White text uses the dark taskbar theme; black text uses the light taskbar theme'),
+            _('White text uses the dark panel theme; black text uses the light panel theme'),
+        ],
     });
     const updateCustomPanelColorControls = () =>
-        customColor.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
-    const syncPanelThemeControls = () => {
-        themeGroup.sensitive = !windowsXpEnabled();
-        followSystemThemeSwitch.sensitive = !windowsXpEnabled();
-        panelThemeRow.sensitive = !windowsXpEnabled() && !followSystemThemeSwitch.active;
-    };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', () => {
-        syncPanelThemeControls();
-        updateCustomPanelColorControls();
-    });
-    connectSettings(settings, 'changed::panel-theme-follow-system', syncPanelThemeControls);
-    syncPanelThemeControls();
-    updateCustomPanelColorControls();
+        customColor.sync(true, blurMyShellPanelColorBlocked(), blockedText);
 
-    const bordersGroup = addBordersGroup(appearancePage, settings, {
+    const transparencyCard = addCardGroup(appearancePage, {title: _('Transparency')});
+    const transparency = addTransparencyRows(transparencyCard, settings, connectSettings, {
         keyPrefix: '',
-        subtitle: _('Display a thin border along the taskbar’s workspace-facing edge'),
+        switchTooltip: [_('Make the taskbar background transparent'), _('Make the panel background transparent')],
     });
-    const syncPanelBorderControls = () => {
-        bordersGroup.sensitive = !windowsXpEnabled();
-    };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', syncPanelBorderControls);
-    syncPanelBorderControls();
+    const updatePanelTransparencyControls = () =>
+        transparency.sync(true, blurMyShellPanelBlurEnabled(), blockedText);
+
+    updateCustomPanelColorControls();
+    updatePanelTransparencyControls();
+
+    addBordersGroup(appearancePage, settings, connectSettings, {
+        keyPrefix: '',
+        tooltip: [_('Display a thin border along the taskbar’s workspace-facing edge'), _('Display a thin border along the panel’s workspace-facing edge')],
+    });
 
     return {
         syncCustomColor: updateCustomPanelColorControls,

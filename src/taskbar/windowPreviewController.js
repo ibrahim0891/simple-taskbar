@@ -20,7 +20,7 @@ import {HOVER_ACTION} from '../shared/interactionActions.js';
 import {dynamicTaskbarEnabled} from '../shared/panelModeSettings.js';
 import {panelUsesLightTheme} from '../themeUtils.js';
 import {getScrollDelta, PanelScrollDirection, pointerButtonIsPressed} from '../inputUtils.js';
-import {sortWindowsByRecentUse, windowsForTaskbarItem} from './taskbarItemWindows.js';
+import {sortWindowsByCreation, windowsForTaskbarItem} from './taskbarItemWindows.js';
 import {WindowPeekController} from './windowPeekController.js';
 import {TaskbarTooltipController} from './taskbarTooltipController.js';
 
@@ -28,6 +28,16 @@ const PREVIEW_WIDTH = 260;
 const PREVIEW_HEIGHT = 146;
 const PREVIEW_CLOSE_RECHECK_INTERVAL = 50;
 const PREVIEW_REPOSITION_DURATION = 150;
+const PREVIEW_SWITCH_SAMPLE_INTERVAL = 40;
+const PREVIEW_SWITCH_MAX_DELAY = 300;
+
+function pointInTriangle([px, py], [ax, ay], [bx, by], [cx, cy]) {
+    const side = (x1, y1, x2, y2) => (px - x2) * (y1 - y2) - (x1 - x2) * (py - y2);
+    const d1 = side(ax, ay, bx, by);
+    const d2 = side(bx, by, cx, cy);
+    const d3 = side(cx, cy, ax, ay);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
 
 export class WindowPreviewController {
     constructor(
@@ -56,6 +66,8 @@ export class WindowPreviewController {
         this._previewSwitchId = 0;
         this._previewSwitchItem = null;
         this._previewSwitchItemDestroyId = 0;
+        this._previewSwitchPointer = null;
+        this._previewSwitchStart = 0;
         this._previewRefreshId = 0;
         this._previewHoverItem = null;
         this._closingPreviewMenus = new Map();
@@ -251,14 +263,52 @@ export class WindowPreviewController {
 
         this._clearSwitch();
         this._setPreviewSwitchItem(item);
-        this._previewSwitchId = GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
-            this._previewSwitchId = 0;
-            const target = this._previewSwitchItem;
-            this._setPreviewSwitchItem(null);
-            if (target && target.mapped)
-                this.show(target);
-            return GLib.SOURCE_REMOVE;
-        });
+        this._previewSwitchPointer = global.get_pointer();
+        this._previewSwitchStart = GLib.get_monotonic_time();
+        this._previewSwitchId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            PREVIEW_SWITCH_SAMPLE_INTERVAL,
+            () => this._checkSwitch()
+        );
+    }
+
+    _checkSwitch() {
+        const [x, y] = global.get_pointer();
+        const [fromX, fromY] = this._previewSwitchPointer;
+        this._previewSwitchPointer = [x, y];
+        const waited = GLib.get_monotonic_time() - this._previewSwitchStart >= PREVIEW_SWITCH_MAX_DELAY * 1000;
+        if (!waited && this._movingTowardPreview(fromX, fromY, x, y))
+            return GLib.SOURCE_CONTINUE;
+
+        this._previewSwitchId = 0;
+        const target = this._previewSwitchItem;
+        this._setPreviewSwitchItem(null);
+        if (target && target.mapped)
+            this.show(target);
+        return GLib.SOURCE_REMOVE;
+    }
+
+    _movingTowardPreview(fromX, fromY, x, y) {
+        const menu = this._previewItem._taskbarButton._taskbarPreviewMenu;
+        if (!menu.isOpen || (x === fromX && y === fromY))
+            return false;
+
+        const [left, top] = menu.actor.get_transformed_position();
+        const [width, height] = menu.actor.get_transformed_size();
+        const right = left + width;
+        const bottom = top + height;
+        let corners;
+        if (fromY >= bottom)
+            corners = [[left, bottom], [right, bottom]];
+        else if (fromY <= top)
+            corners = [[left, top], [right, top]];
+        else if (fromX <= left)
+            corners = [[left, top], [left, bottom]];
+        else if (fromX >= right)
+            corners = [[right, top], [right, bottom]];
+        else
+            return false;
+        return pointInTriangle([x, y], [fromX, fromY], ...corners);
     }
 
     scheduleTooltip(item) {
@@ -344,7 +394,7 @@ export class WindowPreviewController {
             this.hide();
             return;
         }
-        const windows = sortWindowsByRecentUse(this._windowsForItem(item));
+        const windows = sortWindowsByCreation(this._windowsForItem(item));
         if (windows.length === 0)
             return;
 
@@ -664,7 +714,7 @@ export class WindowPreviewController {
     _refresh(item) {
         const button = item._taskbarButton;
         const previewBox = button._taskbarPreviewBox;
-        const windows = sortWindowsByRecentUse(this._windowsForItem(item));
+        const windows = sortWindowsByCreation(this._windowsForItem(item));
         if (!previewBox || windows.length === 0) {
             this.hide(true);
             return;

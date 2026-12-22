@@ -198,6 +198,7 @@
     background-gradient-direction: vertical;
     background-gradient-start: rgba(249, 250, 253, 0.62) !important;
     background-gradient-end: rgba(230, 234, 242, 0.54) !important;
+    transition-duration: 0ms !important;
 }
 
 .simple-taskbar-panel.simple-taskbar-theme-light {
@@ -383,6 +384,64 @@
 #panel.simple-taskbar-panel.simple-taskbar-theme-light .panel-button.screen-sharing-indicator:hover,
 #panel.simple-taskbar-panel.simple-taskbar-theme-light .panel-button.screen-sharing-indicator:focus {
     box-shadow: inset 0 0 0 100px #c34113;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator {
+    box-shadow: none;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator {
+    color: #ffa348;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator > StBoxLayout,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator > StBoxLayout {
+    margin: 0 4px;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-panel-vertical.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator > StBoxLayout,
+#panel.simple-taskbar-panel.simple-taskbar-panel-vertical.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator > StBoxLayout {
+    margin: 4px 0;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator {
+    color: #f66151;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator:hover,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator:focus,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator:hover,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator:focus {
+    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.17);
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator {
+    color: #e66100;
+    box-shadow: none;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator {
+    color: #c01c28;
+    box-shadow: none;
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator:hover,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator:focus,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator:hover,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator:focus {
+    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.11);
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator.simple-taskbar-panel-button-highlight:hover,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator.simple-taskbar-panel-button-highlight:focus,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator.simple-taskbar-panel-button-highlight:hover,
+#panel.simple-taskbar-panel.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator.simple-taskbar-panel-button-highlight:focus,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator.simple-taskbar-panel-button-highlight:hover,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-sharing-indicator.simple-taskbar-panel-button-highlight:focus,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator.simple-taskbar-panel-button-highlight:hover,
+#panel.simple-taskbar-panel.simple-taskbar-theme-light.simple-taskbar-subtle-screen-indicators .panel-button.screen-recording-indicator.simple-taskbar-panel-button-highlight:focus {
+    box-shadow: none;
 }
 
 /* When these actors are collapsed to 0x0, remove the attention fill and

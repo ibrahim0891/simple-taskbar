@@ -22,6 +22,10 @@ export const BLUR_MY_SHELL_PANEL_CONTRASTED = 3;
 export const BLUR_MY_SHELL_DOCK_TRANSPARENT = 0;
 export const BLUR_MY_SHELL_DOCK_LIGHT = 1;
 export const BLUR_MY_SHELL_DOCK_DARK = 2;
+const BLUR_MY_SHELL_TINTED_DOCK_STYLES = [
+    BLUR_MY_SHELL_DOCK_LIGHT,
+    BLUR_MY_SHELL_DOCK_DARK,
+];
 export const BLUR_MY_SHELL_DOCK_STYLES = [
     'transparent-dash',
     'light-dash',
@@ -97,26 +101,32 @@ function blurMyShellPanelSettings() {
     return getBlurMyShellChildSettings(getBlurMyShellSettings(), 'panel');
 }
 
-export function blurMyShellOverridesPanelBackground() {
-    return blurMyShellBoolean(blurMyShellPanelSettings(), 'override-background');
+export function blurMyShellOverridesPanelBackground(panelSettings = blurMyShellPanelSettings()) {
+    return blurMyShellBoolean(panelSettings, 'override-background');
 }
 
-export function blurMyShellBackgroundOnProximity() {
-    const panelSettings = blurMyShellPanelSettings();
+export function blurMyShellBackgroundOnProximity(panelSettings = blurMyShellPanelSettings()) {
     return blurMyShellHasKey(panelSettings, 'override-background-dynamically-mode') &&
         panelSettings.get_boolean('override-background-dynamically') &&
-        panelSettings.get_int('override-background-dynamically-mode') === 1;
+        panelSettings.get_int('override-background-dynamically-mode') !== 0;
 }
 
-export function blurMyShellPanelStyleIsTransparent() {
+export function blurMyShellPanelStyleIsTransparent(tintsWithPipelines) {
     if (blurMyShellBoolean(blurMyShellPanelSettings(), 'gradient-panel'))
         return false;
 
-    return blurMyShellPanelStyle() === BLUR_MY_SHELL_PANEL_TRANSPARENT;
+    return blurMyShellPanelStyle(tintsWithPipelines) === BLUR_MY_SHELL_PANEL_TRANSPARENT;
 }
 
-export function blurMyShellPanelStyle() {
-    return blurMyShellInt(blurMyShellPanelSettings(), 'style-panel', BLUR_MY_SHELL_PANEL_TRANSPARENT);
+export function blurMyShellPanelStyle(tintsWithPipelines) {
+    const panelSettings = blurMyShellPanelSettings();
+    if (tintsWithPipelines) {
+        return blurMyShellBoolean(panelSettings, 'contrast-panel')
+            ? BLUR_MY_SHELL_PANEL_CONTRASTED
+            : BLUR_MY_SHELL_PANEL_TRANSPARENT;
+    }
+
+    return blurMyShellInt(panelSettings, 'style-panel', BLUR_MY_SHELL_PANEL_TRANSPARENT);
 }
 
 function blurMyShellDockSettings() {
@@ -127,8 +137,17 @@ export function blurMyShellOverridesDockBackground() {
     return blurMyShellBoolean(blurMyShellDockSettings(), 'override-background');
 }
 
-export function blurMyShellDockStyle() {
-    return blurMyShellInt(blurMyShellDockSettings(), 'style-dash-to-dock', null);
+export function blurMyShellDockStyle(tintsWithPipelines) {
+    const style = blurMyShellInt(blurMyShellDockSettings(), 'style-dash-to-dock', null);
+    if (style === null || !tintsWithPipelines)
+        return style;
+
+    return BLUR_MY_SHELL_TINTED_DOCK_STYLES[style] ?? BLUR_MY_SHELL_DOCK_TRANSPARENT;
+}
+
+export function blurMyShellTintsDock(tintsWithPipelines) {
+    return !tintsWithPipelines &&
+        blurMyShellDockStyle(tintsWithPipelines) !== BLUR_MY_SHELL_DOCK_TRANSPARENT;
 }
 
 export function blurMyShellHasKey(settings, key) {

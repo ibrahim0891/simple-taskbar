@@ -11,9 +11,11 @@ import {
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {addApplicationIconsGroup} from './src/prefs/applicationIconsGroup.js';
+import {addEmptyBarScrollCard} from './src/prefs/applicationInteractionGroup.js';
 import {addDockAppearanceGroup} from './src/prefs/dockAppearanceGroup.js';
 import {addDockBehaviorGroup} from './src/prefs/dockBehaviorGroup.js';
 import {addTaskbarBehaviorGroup} from './src/prefs/taskbarBehaviorGroup.js';
+import {createBarPreviewTheme} from './src/prefs/barAppearancePreview.js';
 import {createBlurMyShellState} from './src/prefs/blurMyShellState.js';
 import {addPanelAppearancePage} from './src/prefs/panelAppearancePage.js';
 import {addPanelItemsPage} from './src/prefs/panelItemsPage.js';
@@ -22,8 +24,10 @@ import {addLocationsGroup} from './src/prefs/locationsGroup.js';
 import {addStartMenuPage} from './src/prefs/startMenuPage.js';
 import {SettingsSignalTracker} from './src/prefs/settingsSignalTracker.js';
 import {SettingsSearchController} from './src/prefs/settingsSearchController.js';
-import {addGeneralPage} from './src/prefs/generalPage.js';
-import {addDockHub, addTaskbarHub} from './src/prefs/panelSettingsHubs.js';
+import {addFeaturesSection, addProfilesPage} from './src/prefs/featuresSection.js';
+import {addModesPage} from './src/prefs/panelModeGroup.js';
+import {addAppearancePage, addAppsSection, addAutoHidePage, addBarBehaviorPage, addItemsPage, addLocationsPage, addSizePage} from './src/prefs/panelSubpages.js';
+import {PreferencesLayout} from './src/prefs/preferencesLayout.js';
 import {addAboutPage} from './src/prefs/aboutPage.js';
 import {createRoutedSettings} from './src/shared/routedSettings.js';
 export default class SimpleTaskbarPreferences extends ExtensionPreferences {
@@ -31,9 +35,12 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         Gtk.IconTheme.get_for_display(window.get_display()).add_search_path(
             `${this.path}/icons/scalable/actions`
         );
-        window.set_default_size(640, 740);
+        window.set_default_size(960, 760);
         window.set_search_enabled(false);
+        window._preferencesLayout = new PreferencesLayout(window);
         window._settingsSearch = new SettingsSearchController(window);
+        window._barPageTabs = [];
+        window._preferencesLayout.addHeaderButton(window._settingsSearch.createButton());
         const createSettings = () => createRoutedSettings(this.getSettings(),
             this.getSettings(`${this.metadata['settings-schema']}.legacy`));
         window._settings = createSettings();
@@ -42,191 +49,180 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         window.connect('close-request', () => {
             window._settingsSearch.destroy();
             window._settingsSearch = null;
+            window._barPageTabs = null;
+            window._modesPage = null;
+            window._preferencesLayout.destroy();
+            window._preferencesLayout = null;
             settingsSignalTracker.destroy();
         });
         const connectSettings = (object, signal, callback) =>
             settingsSignalTracker.connect(object, signal, callback);
-        const blurMyShell = createBlurMyShellState(connectSettings);
+        const blurMyShell = createBlurMyShellState(settings, connectSettings);
         const blurMyShellPanelBlurEnabled =
             blurMyShell.blurMyShellPanelBlurEnabled;
+        const previewThemes = {
+            panel: createBarPreviewTheme(settings, connectSettings, {dock: false, blurActive: blurMyShellPanelBlurEnabled}),
+            dock: createBarPreviewTheme(settings, connectSettings, {dock: true, blurActive: blurMyShell.dockBlurActive}),
+        };
         const panelPositions = [
             {value: 'left', label: _('Left')},
             {value: 'center', label: _('Center')},
             {value: 'right', label: _('Right')},
         ];
 
-        const generalPage = addGeneralPage({
-            window,
-            settings,
-            createSettings,
-            connectSettings,
-            extensionPath: this.path,
-        });
+        const modesPage = addModesPage({window, settings, createSettings, connectSettings});
+        window._modesPage = modesPage;
 
-        const taskbarPage = new Adw.PreferencesPage({
-            title: _('Taskbar'),
-            icon_name: 'preferences-desktop-appearance-symbolic',
-        });
-        window.add(taskbarPage);
-
-        const dockPage = new Adw.PreferencesPage({
-            title: _('Dock'),
-            icon_name: 'simple-taskbar-dock-symbolic',
-        });
-        window.add(dockPage);
-
-        const startMenuPage = new Adw.PreferencesPage({
+        const layout = window._preferencesLayout;
+        const size = addSizePage({window, settings, connectSettings});
+        const appearance = addAppearancePage({window, settings, connectSettings});
+        const appPages = addAppsSection({window, settings, connectSettings});
+        const locations = addLocationsPage({window, settings, connectSettings});
+        const autoHide = addAutoHidePage({window, settings, connectSettings});
+        const items = addItemsPage({window, settings, connectSettings});
+        const barBehavior = addBarBehaviorPage({window, settings, connectSettings});
+        const startMenuSection = layout.addSection({
             title: _('Start Menu'),
-            icon_name: 'view-app-grid-symbolic',
+            iconName: 'view-app-grid-symbolic',
         });
-        window.add(startMenuPage);
+        const startMenuPage = new Adw.PreferencesPage({title: _('General')});
+        const startMenuRow = layout.addSubpage(startMenuSection, {
+            title: startMenuPage.title,
+            tooltip: _('Choose the menus and set up the Start button'),
+            iconName: 'simple-taskbar-start-button-symbolic',
+            page: startMenuPage,
+        });
+        window._settingsSearch.addSubpage({page: startMenuPage, row: startMenuRow});
+        const startMenu = addStartMenuPage({
+            window,
+            page: startMenuPage,
+            section: startMenuSection,
+            settings,
+            extensionPath: this.path,
+            panelPositions,
+            blurMyShellPanelBlurEnabled,
+            blurMyShellPopupBlurEnabled: blurMyShell.blurMyShellPopupBlurEnabled,
+            connectSettings,
+        });
+        blurMyShell.setStartMenuSync(startMenu.syncTransparency);
 
+        addFeaturesSection({window, settings, connectSettings, extensionPath: this.path});
+        const profilesPage = addProfilesPage({window, settings, createSettings, connectSettings});
+
+        const icons = addApplicationIconsGroup({
+            appPages,
+            previewThemes,
+            settings,
+            connectSettings,
+            panelPositions,
+        });
         const aboutPage = new Adw.PreferencesPage({
             title: _('About'),
             icon_name: 'help-about-symbolic',
         });
-        window.add(aboutPage);
+        addAboutPage(window, this.path, aboutPage);
 
-        let secondaryBuilt = false;
-        let secondaryIdleId = 0;
-        const buildSecondaryPages = () => {
-            if (secondaryBuilt)
-                return;
-            secondaryBuilt = true;
-            if (secondaryIdleId) {
-                GLib.source_remove(secondaryIdleId);
-                secondaryIdleId = 0;
-            }
+        const panelAppearance = addPanelAppearancePage({
+            sizePage: size.panel,
+            appearancePage: appearance.panel,
+            settings,
+            connectSettings,
+            createSettings,
+            blurMyShellPanelBlurEnabled,
+            blurMyShellPanelColorBlocked: blurMyShell.blurMyShellPanelColorBlocked,
+            previewTheme: previewThemes.panel,
+            iconSpacingRow: icons.iconSpacingRow,
+            appAlignmentRow: icons.appAlignmentRow,
+        });
+        blurMyShell.setPanelSyncs(
+            () => {
+                panelAppearance.syncTransparency();
+                previewThemes.panel.refresh();
+            },
+            panelAppearance.syncCustomColor
+        );
 
-            const taskbar = addTaskbarHub({window, page: taskbarPage, settings, connectSettings});
-            const dock = addDockHub({window, page: dockPage, settings, connectSettings});
-            const startMenu = addStartMenuPage({
-                window,
-                page: startMenuPage,
-                taskbarPage,
-                dockPage,
-                settings,
-                extensionPath: this.path,
-                panelPositions,
-                blurMyShellPanelBlurEnabled,
-                blurMyShellPopupBlurEnabled: blurMyShell.blurMyShellPopupBlurEnabled,
-                connectSettings,
-            });
-            blurMyShell.setStartMenuSync(startMenu.syncTransparency);
+        const dockAppearance = addDockAppearanceGroup({
+            sizePage: size.dock,
+            appearancePage: appearance.dock,
+            settings,
+            connectSettings,
+            createSettings,
+            dockBlurAvailable: blurMyShell.dockBlurAvailable,
+            dockBlurActive: blurMyShell.dockBlurActive,
+            previewTheme: previewThemes.dock,
+        });
+        blurMyShell.setDockPanelSyncs(
+            () => {
+                dockAppearance.syncTransparency();
+                previewThemes.dock.refresh();
+            },
+            dockAppearance.syncCustomColor
+        );
 
-            const icons = addApplicationIconsGroup({
-                pages: taskbar,
-                dockPages: dock,
-                settings,
-                connectSettings,
-                panelPositions,
-            });
+        addEmptyBarScrollCard(barBehavior.panel, settings, connectSettings, {dock: false});
+        addTaskbarBehaviorGroup({
+            visibilityPage: autoHide.panel,
+            behaviorPage: barBehavior.panel,
+            settings,
+            connectSettings,
+            isolateMonitorsSwitch: icons.isolateMonitorsSwitch,
+            previewTheme: previewThemes.panel,
+        });
+        addEmptyBarScrollCard(barBehavior.dock, settings, connectSettings, {dock: true});
+        addDockBehaviorGroup({
+            visibilityPage: autoHide.dock,
+            behaviorPage: barBehavior.dock,
+            settings,
+            connectSettings,
+            previewTheme: previewThemes.dock,
+        });
 
-            const panelAppearance = addPanelAppearancePage({
-                sizePage: taskbar.size,
-                appearancePage: taskbar.appearance,
-                settings,
-                connectSettings,
-                createSettings,
-                blurMyShellPanelBlurEnabled,
-                iconSizeRow: icons.iconSizeRow,
-                iconSpacingRow: icons.iconSpacingRow,
-                iconEdgePaddingRow: icons.iconEdgePaddingRow,
-                appAlignmentRow: icons.appAlignmentRow,
-                combineAppButtonsRow: icons.combineAppButtonsRow,
-                syncLabelSensitivity: icons.syncLabelSensitivity,
-            });
-            blurMyShell.setPanelSyncs(
-                panelAppearance.syncTransparency,
-                panelAppearance.syncCustomColor
-            );
+        addPanelItemsPage({
+            window,
+            settings,
+            connectSettings,
+            page: items.panel,
+            panelPositions,
+            followAppAlignmentSwitch: startMenu.followAppAlignmentSwitch,
+            previewTheme: previewThemes.panel,
+        });
+        addDockItemsPage({
+            page: items.dock,
+            settings,
+            connectSettings,
+            panelPositions,
+            previewTheme: previewThemes.dock,
+        });
 
-            const dockAppearance = addDockAppearanceGroup({
-                sizePage: dock.size,
-                appearancePage: dock.appearance,
-                settings,
-                connectSettings,
-                createSettings,
-                blurMyShellPanelBlurEnabled,
-                blurMyShellDockBlurEnabled: blurMyShell.blurMyShellDockBlurEnabled,
-            });
-            blurMyShell.setDockPanelSyncs(
-                dockAppearance.syncTransparency,
-                dockAppearance.syncCustomColor
-            );
-
-            addTaskbarBehaviorGroup({
-                visibilityPage: taskbar.visibility,
-                behaviorPage: taskbar.behavior,
-                settings,
-                connectSettings,
-                isolateMonitorsSwitch: icons.isolateMonitorsSwitch,
-            });
-            addDockBehaviorGroup({
-                visibilityPage: dock.visibility,
-                behaviorPage: dock.behavior,
-                settings,
-                connectSettings,
-            });
-
-            addPanelItemsPage({
-                window,
-                settings,
-                connectSettings,
-                page: taskbar.items,
-                panelPositions,
-                followAppAlignmentSwitch: startMenu.followAppAlignmentSwitch,
-            });
-            addDockItemsPage({
-                page: dock.items,
-                settings,
-                connectSettings,
-                panelPositions,
-            });
-
-            addLocationsGroup({
-                page: taskbar.locations,
-                dockPage: dock.locations,
-                settings,
-                connectSettings,
-            });
-
-            addAboutPage(window, this.path, aboutPage);
-        };
+        addLocationsGroup({
+            page: locations.panel,
+            dockPage: locations.dock,
+            previewThemes,
+            settings,
+            connectSettings,
+        });
 
         window._settingsSearch.setPages([
-            generalPage,
-            taskbarPage,
-            dockPage,
-            startMenuPage,
+            modesPage,
+            profilesPage,
         ]);
-        window._settingsSearch.setBeforeOpen(buildSecondaryPages);
-        window._settingsSearch.addWindowButton();
+        layout.attach();
 
-        const syncTargetPage = () => {
+        const showRequestedPage = () => {
             const target = settings.get_string('target-prefs-page');
-            if (target === 'taskbar' || target === 'dock' || target === 'start-menu')
-                buildSecondaryPages();
-        };
-        connectSettings(settings, 'changed::target-prefs-page', syncTargetPage);
-        syncTargetPage();
-
-        window.connect('notify::visible-page', () => {
-            if (window.visible_page !== generalPage)
-                buildSecondaryPages();
-        });
-        window.connect('close-request', () => {
-            if (secondaryIdleId) {
-                GLib.source_remove(secondaryIdleId);
-                secondaryIdleId = 0;
+            if (target === 'start-menu')
+                layout.showPage(startMenuPage);
+            if (target === 'taskbar' || target === 'dock') {
+                for (const selectTab of window._barPageTabs)
+                    selectTab(target === 'dock');
+                size.show(target === 'dock');
             }
-        });
-        if (!secondaryBuilt) {
-            secondaryIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                secondaryIdleId = 0;
-                buildSecondaryPages();
-                return GLib.SOURCE_REMOVE;
-            });
-        }
+
+            if (target)
+                settings.set_string('target-prefs-page', '');
+        };
+        connectSettings(settings, 'changed::target-prefs-page', showRequestedPage);
+        showRequestedPage();
     }
 }

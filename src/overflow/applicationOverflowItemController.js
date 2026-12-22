@@ -12,6 +12,7 @@ import {closePopupMenu} from '../popupMenuUtils.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
 import {dispatchItemButtonPress} from '../inputUtils.js';
 import {setStylePseudoClass} from '../shared/styleUtils.js';
+import {taskbarLabelText} from '../taskbar/taskbarItemWindows.js';
 
 export class ApplicationOverflowItemController {
     constructor(settings, taskbarController, menu, section) {
@@ -61,9 +62,7 @@ export class ApplicationOverflowItemController {
             this._taskbarController.getIconSize()
         ));
         const label = new St.Label({
-            text: window
-                ? window.get_title() || app.get_name()
-                : app.get_name(),
+            text: taskbarLabelText(window, app),
             y_align: Clutter.ActorAlign.CENTER,
         });
         const button = this._createListButton(item, icon, label, {
@@ -72,7 +71,7 @@ export class ApplicationOverflowItemController {
         });
         if (window) {
             window.connectObject('notify::title', () => {
-                label.text = window.get_title() || app.get_name();
+                label.text = taskbarLabelText(window, app);
             }, button);
         }
         const syncState = () => {

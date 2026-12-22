@@ -1,26 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import Adw from 'gi://Adw';
-
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-export function addItemOrderGroups(page, description) {
-    const groups = new Map([
-        ['left', new Adw.PreferencesGroup({
-            title: _('Left Items'),
-            description,
-        })],
-        ['center', new Adw.PreferencesGroup({
-            title: _('Center Items'),
-        })],
-        ['right', new Adw.PreferencesGroup({
-            title: _('Right Items'),
-        })],
+import {addCardGroup} from './panelShapeRows.js';
+
+export function addItemOrderGroups(page) {
+    return new Map([
+        ['left', addCardGroup(page, {title: _('Left Items')})],
+        ['center', addCardGroup(page, {title: _('Center Items')})],
+        ['right', addCardGroup(page, {title: _('Right Items')})],
     ]);
-    for (const group of groups.values())
-        page.add(group);
-    return groups;
 }
 
 export function connectItemMoveButtons(rows, moveItem) {
@@ -63,5 +53,7 @@ export function syncItemOrderRows(settings, {
         controls.group = group;
         positionOrders.get(position).push(id);
     }
+    for (const [position, group] of groups)
+        group.group.visible = positionOrders.get(position).length > 0;
     return positionOrders;
 }
