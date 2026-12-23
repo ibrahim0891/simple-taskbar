@@ -1359,7 +1359,7 @@
       <summary>Show frequently used applications in the Eleven-style Start Menu</summary>
     </key>
     <key name="start-menu-hide-pinned-app-titles" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Hide names below pinned Start Menu application icons</summary>
     </key>
     <key name="start-menu-running-indicators" type="b">
@@ -1495,6 +1495,14 @@
     <key name="tray-overflow-visible-icons" type="as">
       <default>[]</default>
       <summary>Tray icons kept on the panel instead of behind the arrow</summary>
+    </key>
+    <key name="win11-widgets-hidden" type="as">
+      <default>[]</default>
+      <summary>Widget card IDs hidden in the Windows 11 side widgets panel</summary>
+    </key>
+    <key name="win11-widgets-todo-items" type="s">
+      <default>'[]'</default>
+      <summary>JSON list of To-Do items in the Windows 11 side widgets panel</summary>
     </key>
     <child name="dock" schema="org.gnome.shell.extensions.simple-taskbar-dev.dock"/>
     <child name="default-panel" schema="org.gnome.shell.extensions.simple-taskbar-dev.default-panel"/>

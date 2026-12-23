@@ -11,6 +11,7 @@ import * as Weather from 'resource:///org/gnome/shell/misc/weather.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
+import {Windows11WidgetsPanel} from './windows11WidgetsPanel.js';
 
 const GNOME_WEATHER_APP_ID = 'org.gnome.Weather.desktop';
 
@@ -67,7 +68,14 @@ export class PanelWeatherController {
             accessible_name: _('Weather'),
             child: content,
         });
-        this.actor.connect('clicked', () => this._activateWeatherApp());
+        this.actor.connect('clicked', () => this._widgetsPanel?.toggle());
+
+        this._widgetsPanel = new Windows11WidgetsPanel({
+            settings: this._settings,
+            weatherClient: this._weatherClient,
+            triggerActor: this.actor,
+            onOpenWeather: () => this._activateWeatherApp(),
+        });
     }
 
     enable() {
@@ -118,6 +126,8 @@ export class PanelWeatherController {
     }
 
     destroy() {
+        this._widgetsPanel?.destroy();
+        this._widgetsPanel = null;
         this._weatherClient?.disconnectObject(this);
         this._weatherClient = null;
         this._appSystem?.disconnectObject(this);

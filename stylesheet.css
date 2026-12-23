@@ -3951,3 +3951,311 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
 .simple-taskbar-win10-timeline-card:focus .simple-taskbar-win10-timeline-preview {
     border-color: rgba(255, 255, 255, 0.88);
 }
+
+
+/* Windows 11 Side Widgets Panel */
+
+.simple-taskbar-win11-widgets-panel {
+    border-radius: 14px;
+    padding: 16px;
+    spacing: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
+.simple-taskbar-win11-widgets-panel.simple-taskbar-windows-start-dark {
+    background-color: rgba(32, 32, 36, 0.92);
+    color: #f4f4f4;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.simple-taskbar-win11-widgets-panel.simple-taskbar-windows-start-light {
+    background-color: rgba(244, 247, 252, 0.94);
+    color: #18191b;
+    border-color: rgba(0, 0, 0, 0.1);
+}
+
+.simple-taskbar-win11-widgets-header {
+    padding: 2px 2px 4px;
+    spacing: 8px;
+}
+
+.simple-taskbar-win11-widgets-title {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widgets-header-btn,
+.simple-taskbar-win11-widget-icon-btn {
+    border-radius: 6px;
+    padding: 6px;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widgets-header-btn:hover,
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widget-icon-btn:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widgets-header-btn:hover,
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widget-icon-btn:hover {
+    background-color: rgba(0, 0, 0, 0.07);
+}
+
+.simple-taskbar-win11-widgets-customize {
+    border-radius: 10px;
+    padding: 10px 12px;
+    spacing: 6px;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widgets-customize {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widgets-customize {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.simple-taskbar-win11-widgets-customize-title {
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.75;
+}
+
+.simple-taskbar-win11-widgets-customize-grid {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widgets-customize-btn {
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widgets-customize-btn:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widgets-customize-btn:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.simple-taskbar-win11-widgets-customize-row {
+    spacing: 8px;
+}
+
+.simple-taskbar-win11-widgets-cards {
+    spacing: 10px;
+}
+
+.simple-taskbar-win11-widget-card {
+    border-radius: 10px;
+    padding: 12px 14px;
+    spacing: 8px;
+    border: 1px solid transparent;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widget-card {
+    background-color: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widget-card {
+    background-color: rgba(255, 255, 255, 0.78);
+    border-color: rgba(0, 0, 0, 0.07);
+}
+
+.simple-taskbar-win11-widget-card-header {
+    spacing: 8px;
+}
+
+.simple-taskbar-win11-widget-card-title {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widget-link-btn {
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widget-link-btn:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widget-link-btn:hover {
+    background-color: rgba(0, 0, 0, 0.07);
+}
+
+.simple-taskbar-win11-widget-muted {
+    font-size: 11.5px;
+    opacity: 0.7;
+}
+
+.simple-taskbar-win11-widget-weather-top {
+    spacing: 12px;
+}
+
+.simple-taskbar-win11-widget-weather-info {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widget-weather-temp {
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widget-weather-sky {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.simple-taskbar-win11-widget-forecast-row {
+    spacing: 6px;
+    padding-top: 4px;
+}
+
+.simple-taskbar-win11-widget-forecast-slot {
+    spacing: 4px;
+    padding: 6px 4px;
+    border-radius: 6px;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widget-forecast-slot {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widget-forecast-slot {
+    background-color: rgba(0, 0, 0, 0.035);
+}
+
+.simple-taskbar-win11-widget-clock-time {
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widget-cal-nav {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widget-cal-month {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widget-cal-grid {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widget-cal-weekday {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.65;
+    padding: 2px 0;
+}
+
+.simple-taskbar-win11-widget-cal-day {
+    border-radius: 999px;
+    padding: 4px 0;
+    font-size: 12px;
+}
+
+.simple-taskbar-win11-widget-cal-day-outside {
+    opacity: 0.35;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widget-cal-day:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widget-cal-day:hover {
+    background-color: rgba(0, 0, 0, 0.07);
+}
+
+.simple-taskbar-win11-widget-cal-day-today {
+    font-weight: 700;
+    border: 1px solid #0078d4;
+}
+
+.simple-taskbar-win11-widget-cal-day-selected {
+    background-color: #0078d4;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.simple-taskbar-win11-widget-cal-events {
+    spacing: 4px;
+    padding-top: 6px;
+}
+
+.simple-taskbar-win11-widget-cal-events-title {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widget-cal-event-row {
+    spacing: 6px;
+}
+
+.simple-taskbar-win11-widget-media-row {
+    spacing: 10px;
+}
+
+.simple-taskbar-win11-widget-media-text {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widget-media-title {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.simple-taskbar-win11-widget-media-controls {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widget-meter {
+    spacing: 4px;
+}
+
+.simple-taskbar-win11-widget-meter-track {
+    height: 6px;
+    border-radius: 3px;
+}
+
+.simple-taskbar-windows-start-dark .simple-taskbar-win11-widget-meter-track {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.simple-taskbar-windows-start-light .simple-taskbar-win11-widget-meter-track {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+.simple-taskbar-win11-widget-meter-fill {
+    border-radius: 3px;
+    background-color: #0078d4;
+}
+
+.simple-taskbar-win11-widget-todo-input-row {
+    spacing: 6px;
+}
+
+.simple-taskbar-win11-widget-todo-entry {
+    height: 30px;
+    border-radius: 6px;
+    padding: 0 10px;
+    margin: 0;
+}
+
+.simple-taskbar-win11-widget-todo-list {
+    spacing: 2px;
+}
+
+.simple-taskbar-win11-widget-todo-row {
+    spacing: 6px;
+}
+
+.simple-taskbar-win11-widget-todo-done {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
