@@ -179,7 +179,7 @@
     </key>
     <key name="classic-highlight-appicon-hover-border-radius" type="i">
       <range min="0" max="10"/>
-      <default>8</default>
+      <default>4</default>
       <summary>Hover highlight border radius</summary>
     </key>
     <key name="classic-focus-highlight" type="b">

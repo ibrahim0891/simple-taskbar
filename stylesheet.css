@@ -814,30 +814,34 @@
 
 .simple-taskbar-classic-hover,
 .simple-taskbar-start-classic-hover {
-    background-color: rgba(238, 238, 236, 0.1);
+    background-color: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .simple-taskbar-classic-hover:active,
 .simple-taskbar-start-classic-hover:active {
-    background-color: rgba(238, 238, 236, 0.18);
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
 .simple-taskbar-classic-focus {
-    background-color: #eeeeee;
+    background-color: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .simple-taskbar-theme-light .simple-taskbar-classic-hover,
 .simple-taskbar-theme-light .simple-taskbar-start-classic-hover {
-    background-color: rgba(0, 0, 0, 0.09);
+    background-color: rgba(255, 255, 255, 0.58);
+    border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .simple-taskbar-theme-light .simple-taskbar-classic-hover:active,
 .simple-taskbar-theme-light .simple-taskbar-start-classic-hover:active {
-    background-color: rgba(0, 0, 0, 0.17);
+    background-color: rgba(255, 255, 255, 0.78);
 }
 
 .simple-taskbar-theme-light .simple-taskbar-classic-focus {
-    background-color: #4a505c;
+    background-color: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(0, 0, 0, 0.09);
 }
 
 .simple-taskbar-app-glass {

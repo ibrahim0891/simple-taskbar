@@ -35,6 +35,7 @@ export function applyWindows11ThemeDefaults(settings) {
     setInteger(settings, 'start-button-padding', 0);
     setString(settings, 'taskbar-highlight-style', TASKBAR_HIGHLIGHT_STYLE.CLASSIC);
     setInteger(settings, CLASSIC_HIGHLIGHT_SETTINGS.borderRadius, WINDOWS_11_BORDER_RADIUS);
+    setInteger(settings, CLASSIC_HIGHLIGHT_SETTINGS.focusOpacity, 65);
     setBoolean(settings, HIGHLIGHT_SIZE_SETTINGS.enabled, true);
     setInteger(settings, HIGHLIGHT_SIZE_SETTINGS.size, WINDOWS_11_BUTTON_SIZE);
     setBoolean(settings, HIGHLIGHT_LENGTH_SETTINGS.enabled, true);
