@@ -292,7 +292,7 @@
         <choice value="ciliora"/>
         <choice value="metro"/>
       </choices>
-      <default>'dashes'</default>
+      <default>'rounded'</default>
       <summary>Running application indicator style</summary>
     </key>
     <key name="running-indicator-position" type="s">

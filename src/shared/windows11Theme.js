@@ -39,7 +39,7 @@ export function applyWindows11ThemeDefaults(settings) {
     setInteger(settings, HIGHLIGHT_SIZE_SETTINGS.size, WINDOWS_11_BUTTON_SIZE);
     setBoolean(settings, HIGHLIGHT_LENGTH_SETTINGS.enabled, true);
     setInteger(settings, HIGHLIGHT_LENGTH_SETTINGS.size, WINDOWS_11_BUTTON_LENGTH);
-    setString(settings, 'running-indicator-style', 'dashes');
+    setString(settings, 'running-indicator-style', 'rounded');
     setInteger(settings, 'running-indicator-size', WINDOWS_11_INDICATOR_SIZE);
     setBoolean(settings, 'running-indicator-full-length', false);
     setBoolean(settings, 'custom-indicator-colors-enabled', true);
