@@ -110,7 +110,7 @@ export class StartMenuPinnedViewBuilder {
         });
         if (hideTitle)
             content.y_align = Clutter.ActorAlign.CENTER;
-        const iconSize = iconSizeOverride ?? (hideTitle ? 48 : 32);
+        const iconSize = iconSizeOverride ?? (hideTitle ? 48 : 42);
         const icon = app.create_icon_texture(iconSize);
         const iconContent = hideTitle
             ? icon

@@ -1467,8 +1467,9 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
 
 .simple-taskbar-windows-start-app-tile {
     min-width: 82px;
-    height: 90px;
-    padding: 7px 3px;
+    min-height: 90px;
+    height: auto;
+    padding: 6px 3px;
     border-radius: 7px;
     background-color: transparent;
 }
@@ -1554,7 +1555,9 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
 }
 
 .simple-taskbar-windows-start-app-tile-label {
-    height: 36px;
+    font-size: 11.5px;
+    height: 32px;
+    margin-top: 4px;
     text-align: center;
 }
 
