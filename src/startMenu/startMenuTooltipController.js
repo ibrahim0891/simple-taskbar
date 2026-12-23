@@ -176,9 +176,8 @@ export class StartMenuTooltipController {
         const gap = 6;
         const minX = monitor.x + gap;
         const maxX = monitor.x + monitor.width - tooltipWidth - gap;
-        const [labelX] = label.get_transformed_position();
-        const desiredX = alignLeft
-            ? labelX
+        const desiredX = alignLeft && label
+            ? label.get_transformed_position()[0]
             : buttonX + Math.floor((buttonWidth - tooltipWidth) / 2);
         const x = Math.clamp(desiredX, minX, Math.max(minX, maxX));
         const belowY = buttonY + buttonHeight + gap;

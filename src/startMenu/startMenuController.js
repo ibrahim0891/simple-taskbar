@@ -1653,7 +1653,13 @@ export class StartMenuController {
 
         const sourceButton = change.sourceButton;
         const finish = () => this._finishPinnedMutation(change);
-        if (sourceButton && sourceButton.get_stage())
+        let hasStage = false;
+        try {
+            hasStage = Boolean(sourceButton?.get_stage());
+        } catch {
+            hasStage = false;
+        }
+        if (hasStage)
             animateStartMenuItemOut(sourceButton, finish);
         else
             finish();
