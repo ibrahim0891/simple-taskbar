@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <title>Windows 10 Timeline Task View (Dark)</title>
+  <path d="M4.5 3V7H15.5V3" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="4.5" y="9.5" width="11" height="5.5" stroke="#FFFFFF" stroke-width="1.8"/>
+  <path d="M4.5 21V17H15.5V21" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/>
+  <line x1="19.5" y1="3" x2="19.5" y2="6.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="square"/>
+  <rect x="18" y="8.5" width="3" height="3" fill="#FFFFFF"/>
+  <line x1="19.5" y1="13.5" x2="19.5" y2="21" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="square"/>
+</svg>

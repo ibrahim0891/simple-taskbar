@@ -40,9 +40,13 @@ export class PanelTaskViewController {
             onVisibilityChanged: () => this._syncOverviewState(),
         });
 
-        const iconsDir = extensionDir.get_child('icons').get_child('taskbar').get_child('win11');
-        this._lightGIcon = new Gio.FileIcon({file: iconsDir.get_child('task-view-light.svg')});
-        this._darkGIcon = new Gio.FileIcon({file: iconsDir.get_child('task-view-dark.svg')});
+        const taskbarIconsDir = extensionDir.get_child('icons').get_child('taskbar');
+        const win11IconsDir = taskbarIconsDir.get_child('win11');
+        const win10IconsDir = taskbarIconsDir.get_child('win10');
+        this._lightGIcon = new Gio.FileIcon({file: win11IconsDir.get_child('task-view-light.svg')});
+        this._darkGIcon = new Gio.FileIcon({file: win11IconsDir.get_child('task-view-dark.svg')});
+        this._win10LightGIcon = new Gio.FileIcon({file: win10IconsDir.get_child('task-view-light.svg')});
+        this._win10DarkGIcon = new Gio.FileIcon({file: win10IconsDir.get_child('task-view-dark.svg')});
 
         this._icon = new St.Icon({
             gicon: this._darkGIcon,
@@ -186,9 +190,17 @@ export class PanelTaskViewController {
         if (!this._icon)
             return;
 
-        this._icon.gicon = panelUsesLightTheme(this._settings)
-            ? this._lightGIcon
-            : this._darkGIcon;
+        const win10 = this._settings?.get_boolean('windows-10-theme-enabled');
+        const light = panelUsesLightTheme(this._settings);
+        if (win10) {
+            this._icon.gicon = light
+                ? this._win10LightGIcon
+                : this._win10DarkGIcon;
+        } else {
+            this._icon.gicon = light
+                ? this._lightGIcon
+                : this._darkGIcon;
+        }
     }
 
     syncAppearance() {
