@@ -182,17 +182,9 @@ export class PanelSearchBarController {
 
         if (win10) {
             this.actor.add_style_class_name('simple-taskbar-win10-search-box');
-            this.actor.remove_style_class_name('simple-taskbar-win11-search-icon-only');
-            this._pillLabel.visible = true;
-            this._pillIcon.icon_size = 15;
-            this._pillContent.x_align = Clutter.ActorAlign.START;
             this._menu?.actor.add_style_class_name('simple-taskbar-win10-layout');
         } else {
             this.actor.remove_style_class_name('simple-taskbar-win10-search-box');
-            this.actor.add_style_class_name('simple-taskbar-win11-search-icon-only');
-            this._pillLabel.visible = false;
-            this._pillIcon.icon_size = 18;
-            this._pillContent.x_align = Clutter.ActorAlign.CENTER;
             this._menu?.actor.remove_style_class_name('simple-taskbar-win10-layout');
         }
 
