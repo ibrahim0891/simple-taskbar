@@ -140,6 +140,7 @@ export class Windows11WidgetsPanel {
         this._startLiveTimers();
 
         const slideDistance = Math.min(PANEL_WIDTH + PANEL_MARGIN * 2, this._actor.width || PANEL_WIDTH);
+        this._backdrop.show();
         this._actor.show();
         this._actor.remove_all_transitions();
         this._actor.opacity = 0;
@@ -164,6 +165,7 @@ export class Windows11WidgetsPanel {
 
         this._isOpen = false;
         this._stopLiveTimers();
+        this._backdrop?.hide();
         this._actor.remove_all_transitions();
 
         if (!animate) {
@@ -201,6 +203,9 @@ export class Windows11WidgetsPanel {
         this._settings?.disconnectObject(this);
         this._interfaceSettings?.disconnectObject(this);
 
+        this._backdrop?.get_parent()?.remove_child(this._backdrop);
+        this._backdrop?.destroy();
+        this._backdrop = null;
         this._actor?.get_parent()?.remove_child(this._actor);
         this._actor?.destroy();
         this._actor = null;
@@ -214,6 +219,23 @@ export class Windows11WidgetsPanel {
     }
 
     _buildUi() {
+        this._backdrop = new St.Widget({
+            reactive: true,
+            visible: false,
+        });
+        this._backdrop.connect('button-press-event', () => {
+            this.close();
+            return Clutter.EVENT_STOP;
+        });
+        this._backdrop.connect('touch-event', (_actor, event) => {
+            if (event.type() === Clutter.EventType.TOUCH_BEGIN) {
+                this.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        Main.uiGroup.add_child(this._backdrop);
+
         this._actor = new St.BoxLayout({
             style_class: 'simple-taskbar-windows-start-menu simple-taskbar-win11-widgets-panel',
             orientation: Clutter.Orientation.VERTICAL,
@@ -303,7 +325,7 @@ export class Windows11WidgetsPanel {
         this._scroll = new St.ScrollView({
             style_class: 'simple-taskbar-win11-widgets-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            vscrollbar_policy: St.PolicyType.EXTERNAL,
             overlay_scrollbars: true,
             x_expand: true,
             y_expand: true,
@@ -716,6 +738,8 @@ export class Windows11WidgetsPanel {
 
         const width = Math.min(PANEL_WIDTH, monitor.width - PANEL_MARGIN * 2);
         const height = Math.max(280, monitor.height - topOffset - bottomReserve);
+        this._backdrop?.set_position(monitor.x, monitor.y);
+        this._backdrop?.set_size(monitor.width, monitor.height);
         this._actor.set_position(monitor.x + leftOffset, monitor.y + topOffset);
         this._actor.set_size(width, height);
     }

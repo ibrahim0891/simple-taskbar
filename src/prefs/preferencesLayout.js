@@ -129,7 +129,12 @@ export class PreferencesLayout {
             min_sidebar_width: 220,
             max_sidebar_width: 280,
         });
-        this._toastOverlay = new Adw.ToastOverlay({child: this._splitView});
+        this._navigationView = new Adw.NavigationView();
+        this._navigationView.add(new Adw.NavigationPage({
+            title: _('Simple Desktop'),
+            child: this._splitView,
+        }));
+        this._toastOverlay = new Adw.ToastOverlay({child: this._navigationView});
 
         const breakpoint = new Adw.Breakpoint({
             condition: Adw.BreakpointCondition.parse('max-width: 600sp'),
@@ -254,6 +259,10 @@ export class PreferencesLayout {
 
     addToast(toast) {
         this._toastOverlay.add_toast(toast);
+    }
+
+    pushSubpage(navigationPage) {
+        this._navigationView.push(navigationPage);
     }
 
     attach() {

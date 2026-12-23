@@ -464,7 +464,10 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
         child: installedToolbar,
     });
     installedNavRow.connect('activated', () => {
-        window.push_subpage(installedSubpage);
+        if (window._preferencesLayout)
+            window._preferencesLayout.pushSubpage(installedSubpage);
+        else
+            window.push_subpage(installedSubpage);
     });
 
     const rebuildInstalledThemes = () => {
