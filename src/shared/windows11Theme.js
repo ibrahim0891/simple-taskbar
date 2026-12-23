@@ -14,13 +14,13 @@ import {
 } from './settingsUtils.js';
 
 export const WINDOWS_11_PANEL_HEIGHT = 48;
-export const WINDOWS_11_ICON_SIZE = 26;
+export const WINDOWS_11_ICON_SIZE = 24;
 export const WINDOWS_11_ICON_SPACING = 4;
 export const WINDOWS_11_ICON_EDGE_PADDING = 6;
 export const WINDOWS_11_ALIGNMENT = 'center';
-export const WINDOWS_11_BUTTON_LENGTH = 42;
+export const WINDOWS_11_BUTTON_LENGTH = 40;
 export const WINDOWS_11_BUTTON_SIZE = 40;
-export const WINDOWS_11_BORDER_RADIUS = 8;
+export const WINDOWS_11_BORDER_RADIUS = 4;
 export const WINDOWS_11_INDICATOR_SIZE = 3;
 
 export function applyWindows11ThemeDefaults(settings) {
@@ -42,15 +42,23 @@ export function applyWindows11ThemeDefaults(settings) {
     setString(settings, 'running-indicator-style', 'dashes');
     setInteger(settings, 'running-indicator-size', WINDOWS_11_INDICATOR_SIZE);
     setBoolean(settings, 'running-indicator-full-length', false);
-    setBoolean(settings, 'custom-indicator-colors-enabled', false);
-    setBoolean(settings, 'match-icon-color', true);
+    setBoolean(settings, 'custom-indicator-colors-enabled', true);
+    setBoolean(settings, 'match-icon-color', false);
+    setString(settings, 'focused-indicator-color', '#0067C0');
+    setString(settings, 'unfocused-indicator-color', '#858585');
     setString(settings, 'clock-style', 'windows');
     setString(settings, 'start-menu-style', 'windows-11');
     setBoolean(settings, 'windows-start-menu-enabled', true);
-    setBoolean(settings, 'windows-11-weather-visible', true);
+    setBoolean(settings, 'windows-11-weather-visible', false);
     setBoolean(settings, 'windows-11-search-bar-visible', true);
     setBoolean(settings, 'windows-11-task-view-visible', true);
-    setBoolean(settings, 'transparency-enabled', false);
+    setBoolean(settings, 'panel-theme-follow-system', false);
+    setString(settings, 'panel-theme', 'light');
+    setBoolean(settings, 'custom-panel-color-enabled', true);
+    setString(settings, 'custom-panel-color', '#E4EFF8');
+    setBoolean(settings, 'transparency-enabled', true);
+    setInteger(settings, 'transparency-level', 15);
+    setBoolean(settings, 'panel-border-enabled', true);
     setBoolean(settings, 'activities-button-visible', false);
     setBoolean(settings, 'grid-alt-tab-enabled', true);
 }

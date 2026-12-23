@@ -82,17 +82,18 @@ const MENU_BASE_HEIGHT = 610;
 const MENU_MAX_HEIGHT = 810;
 const MENU_MONITOR_MARGIN = 96;
 const SPOTLIGHT_MIN_WIDTH = 680;
-const SPOTLIGHT_MAX_WIDTH = 1120;
-const SPOTLIGHT_WIDTH_RATIO = 0.52;
+const SPOTLIGHT_MAX_WIDTH = 1160;
+const SPOTLIGHT_WIDTH_RATIO = 0.56;
 const SPOTLIGHT_MIN_HEIGHT = 480;
-const SPOTLIGHT_MAX_HEIGHT = 760;
-const SPOTLIGHT_HEIGHT_RATIO = 0.62;
-const SPOTLIGHT_TOP_RATIO = 0.15;
+const SPOTLIGHT_MAX_HEIGHT = 800;
+const SPOTLIGHT_HEIGHT_RATIO = 0.66;
+const SPOTLIGHT_TOP_RATIO = 0.14;
 const SPOTLIGHT_GRID_MIN_COLUMNS = 5;
 const SPOTLIGHT_GRID_MAX_COLUMNS = 8;
-const SPOTLIGHT_GRID_TARGET_TILE_WIDTH = 128;
-const SPOTLIGHT_GRID_ROW_SPACING = 5;
+const SPOTLIGHT_GRID_TARGET_TILE_WIDTH = 138;
+const SPOTLIGHT_GRID_ROW_SPACING = 6;
 const SPOTLIGHT_GRID_HORIZONTAL_CHROME = 24;
+const SPOTLIGHT_APP_ICON_SIZE = 76;
 const SPOTLIGHT_CLASS = 'simple-taskbar-spotlight';
 const ALPHA_PICKER_KEYS = [
     '#', 'A', 'B', 'C',
@@ -1361,7 +1362,7 @@ export class StartMenuController {
         this._content.add_child(this._pinnedViewBuilder.createAppGrid(visibleApps, {
             columns,
             tileWidth,
-            iconSize: 48,
+            iconSize: SPOTLIGHT_APP_ICON_SIZE,
             showTitle: true,
         }));
         this._updateSize();

@@ -22,10 +22,51 @@ import {appShouldShow} from '../startMenu/startMenuAppModel.js';
 import {StartMenuSearchController} from '../startMenu/startMenuSearchController.js';
 import {GoogleWebSearch, openGoogleSearch} from '../startMenu/googleWebSearch.js';
 
-const PANEL_WIDTH = 440;
-const PANEL_HEIGHT = 440;
-const TOP_APPS_COLUMNS = 4;
-const MAX_TOP_APPS = 8;
+const WIN11_MENU_WIDTH = 640;
+const WIN11_MENU_HEIGHT = 610;
+const WIN10_MENU_WIDTH = 688;
+const WIN10_MENU_HEIGHT = 640;
+const MENU_MIN_WIDTH = 420;
+const WIN10_MIN_WIDTH = 480;
+const MENU_MIN_HEIGHT = 420;
+const MENU_MONITOR_MARGIN = 96;
+const MAX_TOP_APPS = 10;
+const MAX_DESKTOP_ACTIONS = 4;
+
+const SEARCH_FILTERS = [
+    {id: 'all', label: () => _('All')},
+    {id: 'apps', label: () => _('Apps')},
+    {id: 'documents', label: () => _('Documents')},
+    {id: 'web', label: () => _('Web')},
+    {id: 'settings', label: () => _('Settings')},
+    {id: 'folders', label: () => _('Folders')},
+    {id: 'photos', label: () => _('Photos')},
+];
+
+const PHOTO_EXTENSIONS = /\.(png|jpe?g|webp|gif|svg|bmp|avif|tiff?|heic)$/i;
+const DOCUMENT_EXTENSIONS = /\.(txt|md|pdf|docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp|json|xml|html?|js|ts|py|sh|c|cpp|h|rs|go|java)$/i;
+
+function classifyResult(result) {
+    const providerId = result.provider?.id ?? '';
+    const lowerId = (result.id ?? '').toLowerCase();
+    const lowerName = (result.name ?? '').toLowerCase();
+    const lowerDesc = (result.description ?? '').toLowerCase();
+
+    if (providerId === 'applications' || result.app)
+        return {category: 'apps', subtitle: _('App')};
+    if (providerId.includes('settings') || providerId.includes('control-center') ||
+        lowerId.includes('gnome-control-center') || lowerDesc.includes('settings'))
+        return {category: 'settings', subtitle: _('Setting')};
+    if (PHOTO_EXTENSIONS.test(lowerName) || PHOTO_EXTENSIONS.test(lowerId))
+        return {category: 'photos', subtitle: _('Photo')};
+    if (lowerDesc.includes('folder') || lowerId.endsWith('/'))
+        return {category: 'folders', subtitle: _('Folder')};
+    if (DOCUMENT_EXTENSIONS.test(lowerName) || DOCUMENT_EXTENSIONS.test(lowerId) ||
+        providerId.includes('nautilus') || providerId.includes('files'))
+        return {category: 'documents', subtitle: _('Document')};
+
+    return {category: 'documents', subtitle: result.provider?.appInfo?.get_name?.() ?? _('Result')};
+}
 
 export class PanelSearchBarController {
     constructor(settings) {
@@ -34,24 +75,36 @@ export class PanelSearchBarController {
         this._googleSearch = new GoogleWebSearch();
         this._menuManager = null;
         this._firstLocalResult = null;
+        this._activeFilter = 'all';
+        this._lastQuery = '';
+        this._lastGroups = [];
+        this._lastComplete = true;
+        this._lastWebSuggestions = [];
+        this._lastWebLoading = false;
+        this._lastInstantAnswer = null;
+        this._selectedKey = null;
+        this._rowButtons = new Map();
+        this._filterButtons = new Map();
 
-        const pillContent = new St.BoxLayout({
+        this._pillContent = new St.BoxLayout({
             style_class: 'simple-taskbar-win11-search-pill-content',
             x_expand: true,
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        pillContent.add_child(new St.Icon({
+        this._pillIcon = new St.Icon({
             style_class: 'simple-taskbar-win11-search-pill-icon',
             icon_name: 'system-search-symbolic',
             icon_size: 15,
             y_align: Clutter.ActorAlign.CENTER,
-        }));
-        pillContent.add_child(new St.Label({
+        });
+        this._pillLabel = new St.Label({
             style_class: 'simple-taskbar-win11-search-pill-label',
             text: _('Search'),
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        this._pillContent.add_child(this._pillIcon);
+        this._pillContent.add_child(this._pillLabel);
 
         this.actor = new St.Button({
             style_class: 'simple-taskbar-win11-search-pill',
@@ -60,7 +113,7 @@ export class PanelSearchBarController {
             track_hover: true,
             y_align: Clutter.ActorAlign.CENTER,
             accessible_name: _('Search'),
-            child: pillContent,
+            child: this._pillContent,
         });
         this.actor.connect('clicked', () => this.toggle());
 
@@ -129,9 +182,17 @@ export class PanelSearchBarController {
 
         if (win10) {
             this.actor.add_style_class_name('simple-taskbar-win10-search-box');
+            this.actor.remove_style_class_name('simple-taskbar-win11-search-icon-only');
+            this._pillLabel.visible = true;
+            this._pillIcon.icon_size = 15;
+            this._pillContent.x_align = Clutter.ActorAlign.START;
             this._menu?.actor.add_style_class_name('simple-taskbar-win10-layout');
         } else {
             this.actor.remove_style_class_name('simple-taskbar-win10-search-box');
+            this.actor.add_style_class_name('simple-taskbar-win11-search-icon-only');
+            this._pillLabel.visible = false;
+            this._pillIcon.icon_size = 18;
+            this._pillContent.x_align = Clutter.ActorAlign.CENTER;
             this._menu?.actor.remove_style_class_name('simple-taskbar-win10-layout');
         }
 
@@ -181,6 +242,8 @@ export class PanelSearchBarController {
 
     open() {
         this._entry.set_text('');
+        this._activeFilter = 'all';
+        this._syncFilterButtons();
         this._showIdleView();
         this._updateSize();
         syncMenuArrowSide(this._menu, this._settings);
@@ -245,13 +308,15 @@ export class PanelSearchBarController {
         this.actor = null;
         this._root = null;
         this._entry = null;
-        this._localColumn = null;
-        this._localScroll = null;
-        this._webColumn = null;
-        this._webScroll = null;
-        this._idleView = null;
-        this._columnsView = null;
+        this._filterBar = null;
+        this._filterScroll = null;
+        this._body = null;
+        this._resultsScroll = null;
+        this._resultsColumn = null;
+        this._previewPane = null;
         this._firstLocalResult = null;
+        this._rowButtons.clear();
+        this._filterButtons.clear();
     }
 
     _effectiveTheme() {
@@ -287,8 +352,8 @@ export class PanelSearchBarController {
         section.actor.add_child(this._root);
 
         this._entry = new St.Entry({
-            style_class: 'simple-taskbar-windows-start-search',
-            hint_text: _('Type here to search apps, files, or Google'),
+            style_class: 'simple-taskbar-windows-start-search simple-taskbar-win11-search-entry',
+            hint_text: _('Type here to search apps, files, or web'),
             can_focus: true,
             track_hover: true,
             x_expand: true,
@@ -331,59 +396,87 @@ export class PanelSearchBarController {
         });
         this._root.add_child(this._entry);
 
-        this._idleView = new St.BoxLayout({
-            style_class: 'simple-taskbar-win11-search-idle',
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            y_expand: true,
+        this._filterBar = new St.BoxLayout({
+            style_class: 'simple-taskbar-win11-search-filters',
+            y_align: Clutter.ActorAlign.CENTER,
         });
-        this._root.add_child(this._idleView);
+        for (const filter of SEARCH_FILTERS) {
+            const btn = new St.Button({
+                style_class: 'simple-taskbar-win11-search-filter-pill',
+                label: filter.label(),
+                reactive: true,
+                can_focus: true,
+                track_hover: true,
+            });
+            btn.connect('clicked', () => {
+                if (this._activeFilter === filter.id)
+                    return;
+                this._activeFilter = filter.id;
+                this._syncFilterButtons();
+                if (this._lastQuery)
+                    this._renderFilteredResults();
+                else
+                    this._showIdleView();
+            });
+            this._filterButtons.set(filter.id, btn);
+            this._filterBar.add_child(btn);
+        }
+        this._filterScroll = new St.ScrollView({
+            style_class: 'simple-taskbar-win11-search-filters-scroll',
+            hscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            overlay_scrollbars: true,
+            x_expand: true,
+        });
+        this._filterScroll.add_child(this._filterBar);
+        this._root.add_child(this._filterScroll);
 
-        this._columnsView = new St.BoxLayout({
+        this._body = new St.BoxLayout({
             style_class: 'simple-taskbar-win11-search-columns',
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
-            visible: false,
+            y_align: Clutter.ActorAlign.FILL,
         });
 
-        this._localScroll = new St.ScrollView({
-            style_class: 'simple-taskbar-win11-search-scroll',
+        this._resultsScroll = new St.ScrollView({
+            style_class: 'simple-taskbar-win11-search-scroll simple-taskbar-win11-search-results-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             overlay_scrollbars: true,
-            x_expand: true,
+            x_expand: false,
             y_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
         });
-        this._localColumn = new St.BoxLayout({
+        this._resultsColumn = new St.BoxLayout({
             style_class: 'simple-taskbar-win11-search-column',
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
-        this._localScroll.add_child(this._localColumn);
+        this._resultsScroll.add_child(this._resultsColumn);
 
-        this._webScroll = new St.ScrollView({
-            style_class: 'simple-taskbar-win11-search-scroll simple-taskbar-win11-search-web-scroll',
-            hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: true,
+        this._previewPane = new St.BoxLayout({
+            style_class: 'simple-taskbar-win11-search-preview',
+            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.FILL,
         });
-        this._webColumn = new St.BoxLayout({
-            style_class: 'simple-taskbar-win11-search-column',
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
-        });
-        this._webScroll.add_child(this._webColumn);
 
-        this._columnsView.add_child(this._localScroll);
-        this._columnsView.add_child(this._webScroll);
-        this._root.add_child(this._columnsView);
+        this._body.add_child(this._resultsScroll);
+        this._body.add_child(this._previewPane);
+        this._root.add_child(this._body);
+        this._syncFilterButtons();
+    }
+
+    _syncFilterButtons() {
+        for (const [id, btn] of this._filterButtons) {
+            if (id === this._activeFilter)
+                btn.add_style_class_name('simple-taskbar-win11-search-filter-pill-active');
+            else
+                btn.remove_style_class_name('simple-taskbar-win11-search-filter-pill-active');
+        }
     }
 
     _updateSize() {
@@ -391,88 +484,81 @@ export class PanelSearchBarController {
         if (!monitor)
             return;
 
-        const width = Math.min(PANEL_WIDTH, monitor.width - 32);
-        const height = Math.min(PANEL_HEIGHT, monitor.height - 96);
+        const win10 = this._settings.get_boolean('windows-10-theme-enabled');
+        const targetWidth = win10 ? WIN10_MENU_WIDTH : WIN11_MENU_WIDTH;
+        const minWidth = win10 ? WIN10_MIN_WIDTH : MENU_MIN_WIDTH;
+        const targetHeight = win10 ? WIN10_MENU_HEIGHT : WIN11_MENU_HEIGHT;
+
+        const width = Math.min(targetWidth, Math.max(minWidth, monitor.width - 32));
+        const height = Math.min(targetHeight, Math.max(MENU_MIN_HEIGHT, monitor.height - MENU_MONITOR_MARGIN));
+        const leftWidth = Math.round(width * 0.44);
         this._root.set_style(`width: ${width}px; height: ${height}px;`);
+        this._resultsScroll.set_style(`width: ${leftWidth}px;`);
+    }
+
+    _clearResults() {
+        this._rowButtons.clear();
+        for (const child of this._resultsColumn.get_children())
+            child.destroy();
+    }
+
+    _clearPreview() {
+        for (const child of this._previewPane.get_children())
+            child.destroy();
     }
 
     _showIdleView() {
         this._searchController.cancel();
         this._googleSearch.cancel();
+        this._lastQuery = '';
+        this._lastGroups = [];
+        this._lastComplete = true;
+        this._lastWebSuggestions = [];
+        this._lastWebLoading = false;
+        this._lastInstantAnswer = null;
         this._firstLocalResult = null;
-        this._columnsView.hide();
-        this._idleView.show();
-
-        for (const child of this._idleView.get_children())
-            child.destroy();
-
-        this._idleView.add_child(new St.Label({
-            style_class: 'simple-taskbar-windows-start-section-heading',
-            text: _('Top apps'),
-        }));
+        this._selectedKey = null;
+        this._clearResults();
 
         const topApps = Shell.AppUsage.get_default()
             .get_most_used()
             .filter(appShouldShow)
             .slice(0, MAX_TOP_APPS);
 
-        const grid = new St.BoxLayout({
-            style_class: 'simple-taskbar-win11-search-top-apps',
-            orientation: Clutter.Orientation.VERTICAL,
-        });
-        for (let index = 0; index < topApps.length; index += TOP_APPS_COLUMNS) {
-            const row = new St.BoxLayout({
-                style_class: 'simple-taskbar-win11-search-top-apps-row',
-            });
-            for (const app of topApps.slice(index, index + TOP_APPS_COLUMNS)) {
-                const content = new St.BoxLayout({
-                    style_class: 'simple-taskbar-win11-search-top-app-content',
-                    orientation: Clutter.Orientation.VERTICAL,
-                    x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.CENTER,
-                });
-                content.add_child(new St.Bin({
-                    child: app.create_icon_texture(32),
-                    height: 38,
-                    x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.CENTER,
-                }));
-                const label = new St.Label({
-                    style_class: 'simple-taskbar-win11-search-top-app-label',
-                    text: app.get_name(),
-                    width: 80,
-                    x_align: Clutter.ActorAlign.CENTER,
-                });
-                label.clutter_text.set({
-                    ellipsize: Pango.EllipsizeMode.END,
-                    line_wrap: true,
-                    line_wrap_mode: Pango.WrapMode.WORD_CHAR,
-                });
-                content.add_child(label);
-                const btn = new St.Button({
-                    style_class: 'simple-taskbar-win11-search-top-app-btn',
-                    reactive: true,
-                    can_focus: true,
-                    track_hover: true,
-                    width: 96,
-                    height: 88,
-                    accessible_name: app.get_name(),
-                    child: content,
-                });
-                btn.connect('clicked', () => {
-                    this.close();
-                    app.open_new_window(-1);
-                });
-                row.add_child(btn);
-            }
-            grid.add_child(row);
-        }
-        this._idleView.add_child(grid);
-
-        this._idleView.add_child(new St.Label({
-            style_class: 'simple-taskbar-win11-search-hint',
-            text: _('Start typing to search your apps, files, and Google'),
+        const entries = topApps.map(app => ({
+            key: `app:${app.get_id()}`,
+            name: app.get_name(),
+            subtitle: _('App'),
+            category: 'apps',
+            createIcon: size => app.create_icon_texture(size),
+            activate: () => {
+                this.close();
+                app.open_new_window(-1);
+            },
+            app,
         }));
+
+        if (entries.length === 0) {
+            this._resultsColumn.add_child(new St.Label({
+                style_class: 'simple-taskbar-win11-search-hint',
+                text: _('Start typing to search your apps, files, and web'),
+            }));
+            this._clearPreview();
+            return;
+        }
+
+        const [best, ...rest] = entries;
+        this._firstLocalResult = {app: best.app, provider: {id: 'applications'}, id: best.app.get_id()};
+        this._resultsColumn.add_child(new St.Label({
+            style_class: 'simple-taskbar-windows-start-section-heading',
+            text: _('Top apps'),
+            x_align: Clutter.ActorAlign.START,
+        }));
+        for (let i = 0; i < entries.length; i++)
+            this._resultsColumn.add_child(this._createEntryButton(entries[i], i === 0));
+
+        this._selectEntry(best);
+        void rest;
     }
 
     _onQueryChanged(query) {
@@ -482,71 +568,370 @@ export class PanelSearchBarController {
             return;
         }
 
-        this._idleView.hide();
-        this._columnsView.show();
-        this._localScroll.show();
-        this._webScroll.hide();
-        this._webScroll.add_style_class_name('simple-taskbar-win11-search-web-full');
+        this._lastQuery = trimmed;
         this._firstLocalResult = null;
+        this._lastWebSuggestions = [];
+        this._lastWebLoading = true;
+        this._lastInstantAnswer = null;
         this._googleSearch.cancel();
 
         this._searchController.search(trimmed, (groups, complete) => {
-            this._renderLocalResults(trimmed, groups, complete);
+            this._lastGroups = groups;
+            this._lastComplete = complete;
+            this._renderFilteredResults();
+        });
+        this._googleSearch.search(trimmed, (suggestions, loading, instantAnswer = null) => {
+            this._lastWebSuggestions = suggestions ?? [];
+            this._lastWebLoading = loading;
+            this._lastInstantAnswer = instantAnswer;
+            this._renderFilteredResults();
         });
     }
 
-    _renderLocalResults(query, groups, complete) {
-        for (const child of this._localColumn.get_children())
-            child.destroy();
+    _buildLocalEntries() {
+        const entries = [];
+        for (const group of this._lastGroups) {
+            for (const result of group.results) {
+                const {category, subtitle} = classifyResult(result);
+                entries.push({
+                    key: `local:${result.provider?.id ?? ''}:${result.id}`,
+                    name: result.name,
+                    subtitle,
+                    category,
+                    groupName: group.name,
+                    result,
+                    app: result.app ?? null,
+                    createIcon: size => result.meta.createIcon(size) ?? new St.Icon({
+                        icon_name: 'system-search-symbolic',
+                        icon_size: size,
+                    }),
+                    activate: () => this._activateLocalResult(result),
+                });
+            }
+        }
+        return entries;
+    }
 
-        this._firstLocalResult = null;
-        for (const group of groups) {
-            if (group.results.length === 0)
+    _buildWebEntries() {
+        const query = this._lastQuery;
+        if (!query)
+            return [];
+
+        const entries = [];
+        if (this._lastInstantAnswer) {
+            const answer = this._lastInstantAnswer;
+            entries.push({
+                key: `web-answer:${answer.url}`,
+                name: answer.heading,
+                subtitle: _('Web'),
+                body: answer.text,
+                category: 'web',
+                createIcon: size => new St.Icon({
+                    icon_name: 'web-browser-symbolic',
+                    icon_size: size,
+                }),
+                activate: () => {
+                    this.close();
+                    Gio.AppInfo.launch_default_for_uri(answer.url, null);
+                },
+            });
+        }
+        entries.push({
+            key: `web-primary:${query}`,
+            name: query,
+            subtitle: _('Search the web'),
+            category: 'web',
+            createIcon: size => new St.Icon({
+                icon_name: 'system-search-symbolic',
+                icon_size: size,
+            }),
+            activate: () => {
+                this.close();
+                openGoogleSearch(query);
+            },
+        });
+        for (const suggestion of this._lastWebSuggestions.slice(0, 5)) {
+            if (suggestion.toLowerCase() === query.toLowerCase())
                 continue;
-            this._localColumn.add_child(new St.Label({
+            entries.push({
+                key: `web:${suggestion}`,
+                name: suggestion,
+                subtitle: _('Search the web'),
+                category: 'web',
+                createIcon: size => new St.Icon({
+                    icon_name: 'system-search-symbolic',
+                    icon_size: size,
+                }),
+                activate: () => {
+                    this.close();
+                    openGoogleSearch(suggestion);
+                },
+            });
+        }
+        return entries;
+    }
+
+    _renderFilteredResults() {
+        const filter = this._activeFilter;
+        const localEntries = this._buildLocalEntries();
+        const webEntries = this._buildWebEntries();
+
+        const filteredLocal = filter === 'all'
+            ? localEntries
+            : filter === 'web'
+                ? []
+                : localEntries.filter(e => e.category === filter);
+        const filteredWeb = filter === 'all' || filter === 'web'
+            ? webEntries
+            : [];
+
+        const allVisible = [...filteredLocal, ...filteredWeb];
+        this._clearResults();
+        this._firstLocalResult = filteredLocal[0]?.result ?? null;
+
+        if (allVisible.length === 0) {
+            this._resultsColumn.add_child(new St.Label({
+                style_class: 'simple-taskbar-win11-search-hint',
+                text: this._lastComplete && !this._lastWebLoading
+                    ? _('No matching results')
+                    : _('Searching…'),
+            }));
+            this._clearPreview();
+            return;
+        }
+
+        const best = allVisible[0];
+        this._resultsColumn.add_child(new St.Label({
+            style_class: 'simple-taskbar-windows-start-section-heading',
+            text: _('Best match'),
+            x_align: Clutter.ActorAlign.START,
+        }));
+        this._resultsColumn.add_child(this._createEntryButton(best, true));
+
+        const sections = [
+            {title: _('Apps'), items: filteredLocal.filter(e => e !== best && e.category === 'apps')},
+            {title: _('Search the web'), items: filteredWeb.filter(e => e !== best)},
+            {title: _('Settings'), items: filteredLocal.filter(e => e !== best && e.category === 'settings')},
+            {title: _('Documents'), items: filteredLocal.filter(e => e !== best && e.category === 'documents')},
+            {title: _('Folders'), items: filteredLocal.filter(e => e !== best && e.category === 'folders')},
+            {title: _('Photos'), items: filteredLocal.filter(e => e !== best && e.category === 'photos')},
+        ];
+
+        for (const section of sections) {
+            if (section.items.length === 0)
+                continue;
+            this._resultsColumn.add_child(new St.Label({
                 style_class: 'simple-taskbar-windows-start-section-heading',
-                text: group.name,
+                text: section.title,
                 x_align: Clutter.ActorAlign.START,
             }));
-            for (const result of group.results) {
-                if (!this._firstLocalResult)
-                    this._firstLocalResult = result;
-                this._localColumn.add_child(this._createLocalResultButton(result));
+            for (const item of section.items)
+                this._resultsColumn.add_child(this._createEntryButton(item, false));
+        }
+
+        const retained = allVisible.find(e => e.key === this._selectedKey) ?? best;
+        this._selectEntry(retained);
+    }
+
+    _createEntryButton(entry, isBestMatch) {
+        const icon = entry.createIcon(isBestMatch ? 28 : 20);
+        const textBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const title = new St.Label({
+            style_class: isBestMatch
+                ? 'simple-taskbar-win11-search-item-title simple-taskbar-win11-search-best-title'
+                : 'simple-taskbar-win11-search-item-title',
+            text: entry.name,
+            x_align: Clutter.ActorAlign.START,
+        });
+        title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        textBox.add_child(title);
+
+        if (isBestMatch && entry.subtitle) {
+            const sub = new St.Label({
+                style_class: 'simple-taskbar-win11-search-item-subtitle',
+                text: entry.subtitle,
+                x_align: Clutter.ActorAlign.START,
+            });
+            sub.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            textBox.add_child(sub);
+        }
+
+        const row = new St.BoxLayout({
+            style_class: isBestMatch
+                ? 'simple-taskbar-win11-search-result-row simple-taskbar-win11-search-best-row'
+                : 'simple-taskbar-win11-search-result-row',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        if (isBestMatch) {
+            row.add_child(new St.Widget({
+                style_class: 'simple-taskbar-win11-search-best-indicator',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+        row.add_child(new St.Bin({
+            child: icon,
+            width: isBestMatch ? 32 : 24,
+            height: isBestMatch ? 32 : 24,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        row.add_child(textBox);
+        if (!isBestMatch) {
+            row.add_child(new St.Icon({
+                icon_name: 'go-next-symbolic',
+                icon_size: 14,
+                style_class: 'simple-taskbar-win11-search-chevron',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+
+        const btn = new St.Button({
+            style_class: isBestMatch
+                ? 'simple-taskbar-windows-start-app-list-button simple-taskbar-win11-search-best-btn'
+                : 'simple-taskbar-windows-start-app-list-button simple-taskbar-win11-search-item-btn',
+            reactive: true,
+            can_focus: true,
+            track_hover: true,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            child: row,
+        });
+        btn.connect('clicked', () => entry.activate());
+        btn.connect('notify::hover', () => {
+            if (btn.hover)
+                this._selectEntry(entry);
+        });
+        btn.connect('key-focus-in', () => this._selectEntry(entry));
+        this._rowButtons.set(entry.key, btn);
+        return btn;
+    }
+
+    _selectEntry(entry) {
+        this._selectedKey = entry.key;
+        for (const [key, btn] of this._rowButtons) {
+            if (key === entry.key)
+                btn.add_style_class_name('simple-taskbar-win11-search-item-selected');
+            else
+                btn.remove_style_class_name('simple-taskbar-win11-search-item-selected');
+        }
+        this._renderPreview(entry);
+    }
+
+    _renderPreview(entry) {
+        this._clearPreview();
+
+        const header = new St.BoxLayout({
+            style_class: 'simple-taskbar-win11-search-preview-header',
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        header.add_child(new St.Bin({
+            child: entry.createIcon(64),
+            width: 72,
+            height: 72,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const title = new St.Label({
+            style_class: 'simple-taskbar-win11-search-preview-title',
+            text: entry.name,
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        title.clutter_text.set({
+            ellipsize: Pango.EllipsizeMode.END,
+            line_wrap: true,
+            line_wrap_mode: Pango.WrapMode.WORD_CHAR,
+        });
+        header.add_child(title);
+
+        if (entry.subtitle) {
+            header.add_child(new St.Label({
+                style_class: 'simple-taskbar-win11-search-preview-subtitle',
+                text: entry.subtitle,
+                x_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+        this._previewPane.add_child(header);
+
+        this._previewPane.add_child(new St.Widget({
+            style_class: 'simple-taskbar-win11-search-preview-divider',
+            x_expand: true,
+        }));
+
+        if (entry.body) {
+            const body = new St.Label({
+                style_class: 'simple-taskbar-win11-search-answer-body',
+                text: entry.body,
+                x_expand: true,
+            });
+            body.clutter_text.set({
+                line_wrap: true,
+                line_wrap_mode: Pango.WrapMode.WORD_CHAR,
+                ellipsize: Pango.EllipsizeMode.END,
+            });
+            this._previewPane.add_child(body);
+        }
+
+        const actions = new St.BoxLayout({
+            style_class: 'simple-taskbar-win11-search-preview-actions',
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+        });
+
+        actions.add_child(this._createPreviewActionButton(
+            entry.category === 'web' ? 'web-browser-symbolic' : 'window-new-symbolic',
+            entry.category === 'web' ? _('Open in browser') : _('Open'),
+            () => entry.activate()
+        ));
+
+        const appInfo = entry.app?.get_app_info?.() ?? null;
+        if (appInfo && typeof appInfo.list_actions === 'function') {
+            for (const actionId of appInfo.list_actions().slice(0, MAX_DESKTOP_ACTIONS)) {
+                const actionLabel = appInfo.get_action_name(actionId);
+                if (!actionLabel)
+                    continue;
+                actions.add_child(this._createPreviewActionButton(
+                    'application-x-executable-symbolic',
+                    actionLabel,
+                    () => {
+                        this.close();
+                        appInfo.launch_action(actionId, global.create_app_launch_context(0, -1));
+                    }
+                ));
             }
         }
 
-        const noLocalResults = complete && !this._firstLocalResult;
-        if (noLocalResults) {
-            this._localScroll.hide();
-            this._webScroll.show();
-            this._googleSearch.search(query, (suggestions, loading, instantAnswer = null) => {
-                this._renderGoogleResults(query, suggestions, loading, instantAnswer);
-            });
-        } else {
-            this._localScroll.show();
-            this._webScroll.hide();
-        }
+        this._previewPane.add_child(actions);
     }
 
-    _createLocalResultButton(result) {
-        const icon = result.meta.createIcon(24) ?? new St.Icon({
-            icon_name: 'system-search-symbolic',
-            icon_size: 24,
+    _createPreviewActionButton(iconName, labelText, onClicked) {
+        const box = new St.BoxLayout({
+            style_class: 'simple-taskbar-win11-search-preview-action-row',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
         });
+        box.add_child(new St.Icon({
+            icon_name: iconName,
+            icon_size: 16,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
         const label = new St.Label({
-            text: result.name,
+            text: labelText,
             y_align: Clutter.ActorAlign.CENTER,
         });
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        const box = new St.BoxLayout({
-            style_class: 'simple-taskbar-win11-search-result-row',
-            x_expand: true,
-            x_align: Clutter.ActorAlign.START,
-        });
-        box.add_child(icon);
         box.add_child(label);
+
         const btn = new St.Button({
-            style_class: 'simple-taskbar-windows-start-app-list-button',
+            style_class: 'simple-taskbar-win11-search-preview-action',
             reactive: true,
             can_focus: true,
             track_hover: true,
@@ -554,7 +939,7 @@ export class PanelSearchBarController {
             x_align: Clutter.ActorAlign.FILL,
             child: box,
         });
-        btn.connect('clicked', () => this._activateLocalResult(result));
+        btn.connect('clicked', onClicked);
         return btn;
     }
 
@@ -572,112 +957,5 @@ export class PanelSearchBarController {
         } else if (result.app) {
             result.app.open_new_window(-1);
         }
-    }
-
-    _renderGoogleResults(query, suggestions, loading, instantAnswer = null) {
-        for (const child of this._webColumn.get_children())
-            child.destroy();
-
-        this._webColumn.add_child(new St.Label({
-            style_class: 'simple-taskbar-windows-start-section-heading',
-            text: _('Search Google'),
-            x_align: Clutter.ActorAlign.START,
-        }));
-
-        if (instantAnswer) {
-            const cardBox = new St.BoxLayout({
-                style_class: 'simple-taskbar-win11-search-answer-card-content',
-                orientation: Clutter.Orientation.VERTICAL,
-                x_expand: true,
-            });
-            cardBox.add_child(new St.Label({
-                style_class: 'simple-taskbar-win11-search-answer-title',
-                text: instantAnswer.heading,
-                x_align: Clutter.ActorAlign.START,
-            }));
-            const bodyLabel = new St.Label({
-                style_class: 'simple-taskbar-win11-search-answer-body',
-                text: instantAnswer.text,
-                x_expand: true,
-            });
-            bodyLabel.clutter_text.set({
-                line_wrap: true,
-                line_wrap_mode: Pango.WrapMode.WORD_CHAR,
-                ellipsize: Pango.EllipsizeMode.END,
-            });
-            cardBox.add_child(bodyLabel);
-            const cardBtn = new St.Button({
-                style_class: 'simple-taskbar-win11-search-answer-card',
-                reactive: true,
-                can_focus: true,
-                track_hover: true,
-                x_expand: true,
-                x_align: Clutter.ActorAlign.FILL,
-                child: cardBox,
-            });
-            cardBtn.connect('clicked', () => {
-                this.close();
-                Gio.AppInfo.launch_default_for_uri(instantAnswer.url, null);
-            });
-            this._webColumn.add_child(cardBtn);
-        }
-
-        this._webColumn.add_child(
-            this._createWebResultButton(
-                _('Search Google for “%s”').format(query),
-                query,
-                true
-            )
-        );
-
-        if (loading) {
-            this._webColumn.add_child(new St.Label({
-                style_class: 'simple-taskbar-win11-search-hint',
-                text: _('Loading Google suggestions…'),
-            }));
-            return;
-        }
-
-        for (const suggestion of suggestions) {
-            if (suggestion.toLowerCase() === query.toLowerCase())
-                continue;
-            this._webColumn.add_child(
-                this._createWebResultButton(suggestion, suggestion, false)
-            );
-        }
-    }
-
-    _createWebResultButton(title, searchQuery, primary) {
-        const icon = new St.Icon({
-            icon_name: primary ? 'web-browser-symbolic' : 'system-search-symbolic',
-            icon_size: 18,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const label = new St.Label({
-            text: title,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        const box = new St.BoxLayout({
-            style_class: 'simple-taskbar-win11-search-result-row',
-            x_expand: true,
-            x_align: Clutter.ActorAlign.START,
-        });
-        box.add_child(icon);
-        box.add_child(label);
-        const btn = new St.Button({
-            style_class: 'simple-taskbar-windows-start-app-list-button',
-            reactive: true,
-            can_focus: true,
-            track_hover: true,
-            x_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
-            child: box,
-        });
-        btn.connect('clicked', () => {
-            this.close();
-            openGoogleSearch(searchQuery);
-        });
-        return btn;
     }
 }

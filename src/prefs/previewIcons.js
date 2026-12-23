@@ -39,16 +39,30 @@ export const EXTRA_APP_ICONS = {
     disks: ['org.gnome.baobab', []],
 };
 
-export function createPreviewIconLookup(area, connectSettings, onThemeChanged = () => {}) {
-    const theme = Gtk.IconTheme.get_for_display(area.get_display());
+function createIconThemeForName(area, themeName) {
+    const displayTheme = Gtk.IconTheme.get_for_display(area.get_display());
+    if (!themeName)
+        return {theme: displayTheme, custom: false};
+
+    const customTheme = new Gtk.IconTheme();
+    customTheme.set_search_path(displayTheme.get_search_path());
+    customTheme.set_theme_name(themeName);
+    return {theme: customTheme, custom: true};
+}
+
+export function createPreviewIconLookup(area, connectSettings, onThemeChanged = () => {}, iconThemeName = null) {
+    const displayTheme = Gtk.IconTheme.get_for_display(area.get_display());
+    const {theme, custom} = createIconThemeForName(area, iconThemeName);
     const images = new Map();
     let substitutes = null;
-    connectSettings(theme, 'changed', () => {
-        images.clear();
-        substitutes = null;
-        onThemeChanged();
-        area.queue_draw();
-    });
+    if (!custom) {
+        connectSettings(displayTheme, 'changed', () => {
+            images.clear();
+            substitutes = null;
+            onThemeChanged();
+            area.queue_draw();
+        });
+    }
 
     const installed = ([name, fallbacks]) => [name, ...fallbacks].some(icon => theme.has_icon(icon));
     const resolve = app => {

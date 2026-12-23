@@ -16,6 +16,7 @@ import {
     PANEL_MODE_WINDOWS_10,
     PANEL_MODE_WINDOWS_11,
     PANEL_MODE_WINDOWS_XP,
+    PRESET_ICON_THEMES,
     activeDockMode,
     getRequestedPanelMode,
     initializeDockAxisProfiles,
@@ -174,8 +175,8 @@ export function addModesPage({
             settings.set_boolean('panel-profile-transition', false);
         }
     };
-    const createPainters = area => ({
-        icons: createAppIconPainter(area, connectSettings).paint,
+    const createPainters = (area, mode) => ({
+        icons: createAppIconPainter(area, connectSettings, PRESET_ICON_THEMES.get(mode) ?? null).paint,
         images: createStartImagePainter(area),
     });
     const modeCards = addChoiceCards(modesPage.addGroup({

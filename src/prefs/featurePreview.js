@@ -51,11 +51,11 @@ export function createPreviewArea(label, height = 0) {
     return area;
 }
 
-export function createAppIconPainter(area, connectSettings) {
+export function createAppIconPainter(area, connectSettings, iconThemeName = null) {
     let available = null;
     const lookup = createPreviewIconLookup(area, connectSettings, () => {
         available = null;
-    });
+    }, iconThemeName);
     const theme = Gtk.IconTheme.get_for_display(area.get_display());
     const sampleApp = index => {
         available ??= SAMPLE_APPS.filter(([name, fallbacks]) => [name, ...fallbacks].some(icon => theme.has_icon(icon)));

@@ -25,8 +25,6 @@ const DOCK_ICON_COUNT = 5;
 const ICON_GAP = 0.45;
 const BAR_EDGE_PADDING = 6;
 const CARD_SPACING = 12;
-const WINDOWS_10_BAR = [0.05, 0.05, 0.06];
-const WINDOWS_10_START = [1, 1, 1];
 const UBUNTU_DOCK_BAR = [0.14, 0.14, 0.16];
 const UBUNTU_ORANGE = [0.91, 0.33, 0.13];
 const SCENE_WINDOW = [0.97, 0.97, 0.98];
@@ -46,7 +44,10 @@ const MODE_WALLPAPERS = {
     default: [[0.24, 0.34, 0.55], [0.4, 0.56, 0.84]],
     windowsXp: [[0.35, 0.62, 0.95], [0.38, 0.68, 0.3]],
     windows10: [[0.12, 0.32, 0.68], [0.26, 0.6, 0.92]],
+    windows11: [[0.09, 0.27, 0.64], [0.24, 0.63, 0.94]],
     macos: [[0.55, 0.3, 0.7], [0.95, 0.55, 0.45]],
+    ubuntu: [[0.46, 0.14, 0.36], [0.88, 0.34, 0.16]],
+    floatingIsland: [[0.18, 0.22, 0.48], [0.12, 0.58, 0.72]],
 };
 
 export function roundedSegment(cr, x, y, width, height, startRadius, endRadius) {
@@ -266,41 +267,44 @@ export function drawDockMode(cr, width, height, palette) {
 }
 
 export function drawUbuntuMode(cr, width, height, palette) {
-    drawScreen(cr, width, height, palette, (screen, foreground) => {
-        fillRectangle(cr, edgeRectangle(screen, 'top', PANEL_THICKNESS), foreground, 0.35);
+    drawModeScene(cr, width, height, palette, MODE_WALLPAPERS.ubuntu, {top: true}, screen => {
+        drawGnomePanel(cr, screen, BLACK, 0.9, WHITE);
+        const dockWidth = BAR_THICKNESS + 5;
         const dock = {
             x: screen.x,
-            y: screen.y + PANEL_THICKNESS,
-            width: BAR_THICKNESS,
-            height: screen.height - PANEL_THICKNESS,
+            y: screen.y + TOP_PANEL_THICKNESS,
+            width: dockWidth,
+            height: screen.height - TOP_PANEL_THICKNESS,
         };
-        fillRectangle(cr, dock, UBUNTU_DOCK_BAR, 0.9);
-        const indicatorSize = 2.5;
-        fillRectangle(
-            cr,
-            {
-                x: dock.x + 1.2,
-                y: dock.y + 5,
-                width: indicatorSize,
-                height: indicatorSize,
-            },
-            UBUNTU_ORANGE,
-            1,
-            indicatorSize / 2
-        );
-        const gridSize = 3.5;
-        fillRectangle(
-            cr,
-            {
-                x: dock.x + (dock.width - gridSize) / 2,
-                y: dock.y + dock.height - gridSize - 3,
-                width: gridSize,
-                height: gridSize,
-            },
-            [1, 1, 1],
-            0.85,
-            0.8
-        );
+        fillRectangle(cr, dock, UBUNTU_DOCK_BAR, 0.88);
+        const iconSize = 8;
+        const step = iconSize + 4;
+        const iconX = dock.x + (dock.width - iconSize) / 2;
+        const firstY = dock.y + 5;
+        for (let index = 0; index < 4; index++) {
+            const y = firstY + index * step;
+            if (index === 0) {
+                fillRectangle(
+                    cr,
+                    {x: dock.x + 1.2, y: y + iconSize / 2 - 1.5, width: 2, height: 3},
+                    UBUNTU_ORANGE,
+                    1,
+                    1
+                );
+            }
+            palette.icons(cr, index, iconX, y, iconSize);
+        }
+        const gridY = dock.y + dock.height - 11;
+        for (let row = 0; row < 3; row++) {
+            for (let column = 0; column < 3; column++) {
+                fillRectangle(
+                    cr,
+                    {x: dock.x + 4 + column * 2.7, y: gridY + row * 2.7, width: 1.5, height: 1.5},
+                    WHITE,
+                    0.85
+                );
+            }
+        }
     });
 }
 
@@ -346,55 +350,38 @@ export function drawWindows10Mode(cr, width, height, palette) {
 }
 
 export function drawWindows11Mode(cr, width, height, palette) {
-    drawScreen(cr, width, height, palette, screen => {
-        const bar = edgeRectangle(screen, 'bottom', BAR_THICKNESS + 1);
-        fillRectangle(cr, bar, WINDOWS_10_BAR);
-        const startSize = bar.height * 0.7;
-        const centerX = bar.x + (bar.width - startSize * 3.2) / 2;
-        const y = bar.y + (bar.height - startSize) / 2;
-        fillRectangle(cr, {x: centerX, y, width: startSize, height: startSize}, WINDOWS_10_START);
-        fillRectangle(cr, {x: centerX + startSize * 1.3, y, width: startSize * 1.9, height: startSize}, [0.65, 0.72, 0.82], 0.9);
+    drawModeScene(cr, width, height, palette, MODE_WALLPAPERS.windows11, {bottom: START_BAR_THICKNESS}, screen => {
+        drawStartBar(cr, screen, palette, {
+            colors: DARK_BAR,
+            start: symbolicStart(cr, palette, 'builtin:eleven'),
+            centered: true,
+        });
     });
 }
 
 export function drawFloatingIslandMode(cr, width, height, palette) {
-    drawScreen(cr, width, height, palette, (screen, foreground, accent) => {
-        const barWidth = screen.width * 0.52;
-        const barHeight = BAR_THICKNESS + 1;
+    const islandHeight = BAR_THICKNESS + 6;
+    drawModeScene(cr, width, height, palette, MODE_WALLPAPERS.floatingIsland, {bottom: islandHeight + DOCK_GAP}, screen => {
+        const size = BAR_THICKNESS;
+        const width = iconsWidth(size, DOCK_ICON_COUNT) + size * (1 + ICON_GAP) + 14;
         const bar = {
-            x: screen.x + (screen.width - barWidth) / 2,
-            y: screen.y + screen.height - barHeight - DOCK_GAP,
-            width: barWidth,
-            height: barHeight,
+            x: screen.x + (screen.width - width) / 2,
+            y: screen.y + screen.height - islandHeight - DOCK_GAP,
+            width,
+            height: islandHeight,
         };
-        const radius = bar.height / 2;
-        fillRectangle(cr, bar, foreground, 0.22, radius);
-        roundedRectangle(cr, bar.x, bar.y, bar.width, bar.height, radius);
-        setColor(cr, foreground, 0.45);
-        cr.setLineWidth(0.8);
+        const radius = islandHeight / 2;
+        fillRectangle(cr, bar, DARK_BAR, 0.78, radius);
+        roundedRectangle(cr, bar.x + 0.5, bar.y + 0.5, bar.width - 1, bar.height - 1, radius);
+        setColor(cr, WHITE, 0.28);
+        cr.setLineWidth(1);
         cr.stroke();
-
-        const dotDiameter = bar.height * 0.62;
-        const dotRadius = dotDiameter / 2;
-        const gap = 3;
-        const count = 4;
-        const totalWidth = count * dotDiameter + (count - 1) * gap;
-        const startX = bar.x + (bar.width - totalWidth) / 2;
-        const y = bar.y + (bar.height - dotDiameter) / 2;
-        for (let i = 0; i < count; i++) {
-            fillRectangle(
-                cr,
-                {
-                    x: startX + i * (dotDiameter + gap),
-                    y,
-                    width: dotDiameter,
-                    height: dotDiameter,
-                },
-                i === 0 ? accent : foreground,
-                i === 0 ? 0.95 : 0.75,
-                dotRadius
-            );
-        }
+        palette.images.symbolic(cr, 'builtin:circle-grid', {
+            x: bar.x + 7,
+            y: Math.round(bar.y + (islandHeight - size + 1) / 2),
+            size: size - 1,
+        });
+        drawIcons(cr, palette, bar.x + 7 + size * (1 + ICON_GAP), bar.y + islandHeight / 2, size, DOCK_ICON_COUNT);
     });
 }
 
@@ -453,7 +440,7 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
             css_classes: ['simple-taskbar-thumbnail'],
         });
         firstButton ??= button;
-        const painters = createPainters?.(area);
+        const painters = createPainters?.(area, value);
         area.set_draw_func((widget, cr, width, height) => {
             draw(cr, width, height, {
                 foreground: widget.get_color(),

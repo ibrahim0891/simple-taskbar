@@ -44,7 +44,7 @@ const THEME_MODES = new Set([
     PANEL_MODE_FLOATING_ISLAND,
 ]);
 
-const PRESET_ICON_THEMES = new Map([
+export const PRESET_ICON_THEMES = new Map([
     [PANEL_MODE_DEFAULT, 'Adwaita'],
     [PANEL_MODE_UBUNTU, 'Yaru'],
     [PANEL_MODE_MACOS_DOCK, 'MacTahoe'],
