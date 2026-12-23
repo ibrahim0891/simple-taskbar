@@ -3963,19 +3963,21 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
     padding: 16px;
     spacing: 12px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
 
 .simple-taskbar-win11-widgets-panel.simple-taskbar-windows-start-dark {
-    background-color: rgba(32, 32, 36, 0.92);
+    background-color: rgba(32, 32, 36, 0.94);
     color: #f4f4f4;
     border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
 }
 
 .simple-taskbar-win11-widgets-panel.simple-taskbar-windows-start-light {
-    background-color: rgba(244, 247, 252, 0.94);
+    background-color: rgba(244, 247, 252, 0.95);
     color: #18191b;
-    border-color: rgba(0, 0, 0, 0.1);
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 
 .simple-taskbar-win11-widgets-header {
@@ -4045,8 +4047,13 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
     spacing: 8px;
 }
 
+.simple-taskbar-win11-widgets-scroll {
+    padding-right: 0;
+}
+
 .simple-taskbar-win11-widgets-cards {
     spacing: 10px;
+    padding: 2px 12px 2px 0;
 }
 
 .simple-taskbar-win11-widget-card {

@@ -16,8 +16,8 @@ import {panelUsesLightTheme} from '../themeUtils.js';
 
 const PANEL_WIDTH = 416;
 const PANEL_MARGIN = 12;
-const SLIDE_OFFSET = 28;
-const ANIMATION_TIME = 180;
+const SLIDE_IN_TIME = 240;
+const SLIDE_OUT_TIME = 180;
 const SYSTEM_POLL_SECONDS = 2;
 const MAX_FORECAST_SLOTS = 4;
 
@@ -132,21 +132,29 @@ export class Windows11WidgetsPanel {
         this._syncWidgetVisibility();
         this._refreshWeather();
         this._refreshClock();
-        this._renderCalendar();
-        this._refreshMedia();
-        this._refreshSystem();
+        if (!this._calendarRendered) {
+            this._renderCalendar();
+            this._calendarRendered = true;
+        }
         this._renderTodoItems();
         this._startLiveTimers();
 
+        const slideDistance = Math.min(PANEL_WIDTH + PANEL_MARGIN * 2, this._actor.width || PANEL_WIDTH);
         this._actor.show();
         this._actor.remove_all_transitions();
         this._actor.opacity = 0;
-        this._actor.translation_x = -SLIDE_OFFSET;
+        this._actor.translation_x = -slideDistance;
         this._actor.ease({
             opacity: 255,
             translation_x: 0,
-            duration: ANIMATION_TIME,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            duration: SLIDE_IN_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_EXPO,
+            onComplete: () => {
+                if (this._isOpen) {
+                    this._refreshMedia();
+                    this._refreshSystem();
+                }
+            },
         });
     }
 
@@ -165,11 +173,12 @@ export class Windows11WidgetsPanel {
             return;
         }
 
+        const slideDistance = Math.min(PANEL_WIDTH + PANEL_MARGIN * 2, this._actor.width || PANEL_WIDTH);
         this._actor.ease({
             opacity: 0,
-            translation_x: -SLIDE_OFFSET,
-            duration: ANIMATION_TIME,
-            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            translation_x: -slideDistance,
+            duration: SLIDE_OUT_TIME,
+            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 if (!this._isOpen && this._actor) {
                     this._actor.hide();
@@ -588,14 +597,12 @@ export class Windows11WidgetsPanel {
         });
         head.add_child(valueLabel);
 
-        const track = new St.Widget({
+        const track = new St.BoxLayout({
             style_class: 'simple-taskbar-win11-widget-meter-track',
-            layout_manager: new Clutter.BinLayout(),
             x_expand: true,
         });
         const fill = new St.Widget({
             style_class: 'simple-taskbar-win11-widget-meter-fill',
-            x_align: Clutter.ActorAlign.START,
             y_expand: true,
             width: 0,
         });
