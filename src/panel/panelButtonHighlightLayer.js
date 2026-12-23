@@ -150,9 +150,18 @@ class PanelButtonHighlightLayer extends St.Widget {
             return;
 
         this._entries.delete(button);
-        for (const source of entry.chain)
-            source.disconnectObject(entry.item);
-        entry.item.destroy();
+        for (const source of entry.chain) {
+            try {
+                source.disconnectObject(entry.item);
+            } catch {
+                // Source actor may already be disposed during Shell shutdown.
+            }
+        }
+        try {
+            entry.item.destroy();
+        } catch {
+            // Item may already be disposed during Shell shutdown.
+        }
     }
 
     sync() {
