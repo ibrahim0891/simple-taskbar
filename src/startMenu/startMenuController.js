@@ -3,6 +3,7 @@
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -1340,6 +1341,9 @@ export class StartMenuController {
                 track_hover: true,
                 label: badge.label,
             });
+            btn.label_actor?.clutter_text?.set({
+                ellipsize: Pango.EllipsizeMode.NONE,
+            });
             btn.connect('clicked', () => this._showSpotlightIdle(badge.id));
             badgeBar.add_child(btn);
         }
@@ -1357,12 +1361,19 @@ export class StartMenuController {
         });
         badgeScroll.add_child(badgeBar);
         this._content.add_child(badgeScroll);
-        const {width: spotlightWidth} = this._spotlightDimensions(this._getMonitor());
-        const {columns, tileWidth} = this._spotlightGridMetrics(spotlightWidth);
+        const {
+            width: spotlightWidth,
+            height: spotlightHeight,
+        } = this._spotlightDimensions(this._getMonitor());
+        const {
+            columns,
+            tileWidth,
+            iconSize,
+        } = this._spotlightGridMetrics(spotlightWidth, spotlightHeight);
         this._content.add_child(this._pinnedViewBuilder.createAppGrid(visibleApps, {
             columns,
             tileWidth,
-            iconSize: SPOTLIGHT_APP_ICON_SIZE,
+            iconSize,
             showTitle: true,
         }));
         this._updateSize();
@@ -1818,25 +1829,35 @@ export class StartMenuController {
         return {width, height};
     }
 
-    _spotlightGridMetrics(spotlightWidth) {
+    _spotlightGridMetrics(spotlightWidth, spotlightHeight = 0) {
         const innerWidth = Math.max(
             320,
             spotlightWidth - SPOTLIGHT_GRID_HORIZONTAL_CHROME
         );
+        const widthScale = spotlightWidth / 1075;
+        const heightScale = spotlightHeight > 0 ? spotlightHeight / 713 : widthScale;
+        const scale = Math.min(widthScale, heightScale);
+        const iconSize = Math.round(
+            Math.max(44, Math.min(84, SPOTLIGHT_APP_ICON_SIZE * scale))
+        );
+        const targetTileWidth = Math.round(
+            Math.max(96, Math.min(144, iconSize + 58))
+        );
+        const minColumns = innerWidth < 540 ? 4 : SPOTLIGHT_GRID_MIN_COLUMNS;
         const columns = Math.max(
-            SPOTLIGHT_GRID_MIN_COLUMNS,
+            minColumns,
             Math.min(
                 SPOTLIGHT_GRID_MAX_COLUMNS,
                 Math.floor(
                     (innerWidth + SPOTLIGHT_GRID_ROW_SPACING) /
-                    (SPOTLIGHT_GRID_TARGET_TILE_WIDTH + SPOTLIGHT_GRID_ROW_SPACING)
+                    (targetTileWidth + SPOTLIGHT_GRID_ROW_SPACING)
                 )
             )
         );
         const tileWidth = Math.floor(
             (innerWidth - (columns - 1) * SPOTLIGHT_GRID_ROW_SPACING) / columns
         );
-        return {columns, tileWidth};
+        return {columns, tileWidth, iconSize};
     }
 
     _updateSpotlightSize(monitor) {

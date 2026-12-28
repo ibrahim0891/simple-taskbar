@@ -53,6 +53,47 @@ function getWallpaperPacks() {
     ];
 }
 
+function getPopularWallpaperRepositories() {
+    return [
+        {
+            id: 'nordic-wallpapers',
+            name: 'Nordic Wallpapers',
+            description: _('Nord-themed dark & muted wallpapers (linuxdotexe/nordic-wallpapers)'),
+            url: 'https://github.com/linuxdotexe/nordic-wallpapers.git',
+        },
+        {
+            id: 'aesthetic-wallpapers',
+            name: 'Aesthetic Wallpapers',
+            description: _('Curated minimalist & stylized HD wallpapers (D3Ext/aesthetic-wallpapers)'),
+            url: 'https://github.com/D3Ext/aesthetic-wallpapers.git',
+        },
+        {
+            id: 'catppuccin-mocha',
+            name: 'Catppuccin Mocha',
+            description: _('Pastel Catppuccin Mocha wallpapers (orangci/walls-catppuccin-mocha)'),
+            url: 'https://github.com/orangci/walls-catppuccin-mocha.git',
+        },
+        {
+            id: 'minimalistic-collection',
+            name: 'Minimalistic Collection',
+            description: _('300+ flat-art & minimal wallpapers (DenverCoder1/minimalistic-wallpaper-collection)'),
+            url: 'https://github.com/DenverCoder1/minimalistic-wallpaper-collection.git',
+        },
+        {
+            id: 'gruvbox-wallpapers',
+            name: 'Gruvbox Wallpapers',
+            description: _('Warm retro Gruvbox-themed wallpapers (AngelJumbo/gruvbox-wallpapers)'),
+            url: 'https://github.com/AngelJumbo/gruvbox-wallpapers.git',
+        },
+        {
+            id: 'ml4w-wallpapers',
+            name: 'ML4W Wallpapers',
+            description: _('Modern desktop & tiling WM wallpapers (mylinuxforwork/wallpaper)'),
+            url: 'https://github.com/mylinuxforwork/wallpaper.git',
+        },
+    ];
+}
+
 function backgroundSearchPaths() {
     const paths = [userBackgroundsDir()];
     for (const dir of GLib.get_system_data_dirs())
@@ -508,11 +549,38 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         hexpand: true,
     });
     const headerBar = new Adw.HeaderBar();
+    const selectModeButton = new Gtk.ToggleButton({
+        icon_name: 'object-select-symbolic',
+        tooltip_text: _('Select Wallpapers to Remove'),
+    });
+    const selectAllRemoveButton = new Gtk.Button({
+        label: _('Select All'),
+        visible: false,
+    });
+    const removeSelectedButton = new Gtk.Button({
+        label: _('Remove (0)'),
+        visible: false,
+        sensitive: false,
+        css_classes: ['destructive-action'],
+    });
+    const addImagesHeaderButton = new Gtk.Button({
+        icon_name: 'list-add-symbolic',
+        tooltip_text: _('Add Images from Computer'),
+    });
+    const addFolderHeaderButton = new Gtk.Button({
+        icon_name: 'folder-open-symbolic',
+        tooltip_text: _('Add Folder from Computer'),
+    });
     const refreshButton = new Gtk.Button({
         icon_name: 'view-refresh-symbolic',
         tooltip_text: _('Refresh Installed Wallpapers'),
     });
+    headerBar.pack_start(selectModeButton);
+    headerBar.pack_start(selectAllRemoveButton);
     headerBar.pack_end(refreshButton);
+    headerBar.pack_end(addFolderHeaderButton);
+    headerBar.pack_end(addImagesHeaderButton);
+    headerBar.pack_end(removeSelectedButton);
 
     const installedToolbar = new Adw.ToolbarView();
     installedToolbar.add_top_bar(headerBar);
@@ -528,10 +596,30 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
             window.push_subpage(installedSubpage);
     });
 
+    const selectedToRemove = new Set();
+    let removableToggles = [];
+
+    const syncRemoveActions = () => {
+        const selecting = selectModeButton.active;
+        selectAllRemoveButton.visible = selecting;
+        removeSelectedButton.visible = selecting;
+        addImagesHeaderButton.visible = !selecting;
+        addFolderHeaderButton.visible = !selecting;
+        refreshButton.visible = !selecting;
+        const count = selectedToRemove.size;
+        removeSelectedButton.label = _('Remove (%d)').format(count);
+        removeSelectedButton.sensitive = count > 0;
+        selectAllRemoveButton.label = removableToggles.length > 0 && count === removableToggles.length
+            ? _('Clear')
+            : _('Select All');
+    };
+
     const rebuildInstalledWallpapers = () => {
         installedDirty = false;
         installedThumbCancellable?.cancel();
         installedThumbCancellable = new Gio.Cancellable();
+        selectedToRemove.clear();
+        removableToggles = [];
 
         let child;
         while ((child = flowBox.get_first_child()) !== null)
@@ -539,6 +627,7 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
 
         const currentLight = backgroundSettings.get_string(PICTURE_URI_KEY);
         const currentDark = backgroundSettings.get_string(PICTURE_URI_DARK_KEY);
+        const selecting = selectModeButton.active;
 
         for (const item of discoverAllWallpapers()) {
             const active = currentLight === item.uri || currentDark === item.uri;
@@ -547,27 +636,77 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
                 spacing: 6,
                 halign: Gtk.Align.CENTER,
             });
-            tile.append(createInteractiveThumbnail({
-                filePath: item.path,
-                width: GRID_THUMB_WIDTH,
-                height: GRID_THUMB_HEIGHT,
-                thumbnailLoader,
-                cancellable: installedThumbCancellable,
-                active,
-                onApply: () => {
-                    backgroundSettings.set_string(PICTURE_URI_KEY, item.uri);
-                    backgroundSettings.set_string(PICTURE_URI_DARK_KEY, item.uri);
-                    window.add_toast(new Adw.Toast({
-                        title: _('Applied wallpaper %s').format(item.name),
-                    }));
-                },
-                onRemove: item.isUserScope
-                    ? () => {
-                        deleteRecursive(Gio.File.new_for_path(item.path));
-                        syncAll({invalidateCache: true});
-                    }
-                    : null,
-            }));
+            if (selecting) {
+                const overlay = new Gtk.Overlay({
+                    width_request: GRID_THUMB_WIDTH,
+                    height_request: GRID_THUMB_HEIGHT,
+                    halign: Gtk.Align.CENTER,
+                    valign: Gtk.Align.CENTER,
+                });
+                overlay.set_child(createUniformThumbnail(
+                    item.path,
+                    GRID_THUMB_WIDTH,
+                    GRID_THUMB_HEIGHT,
+                    thumbnailLoader,
+                    installedThumbCancellable
+                ));
+                const checkIcon = new Gtk.Image({
+                    icon_name: 'object-select-symbolic',
+                    pixel_size: 14,
+                    halign: Gtk.Align.END,
+                    valign: Gtk.Align.END,
+                    margin_bottom: 6,
+                    margin_end: 6,
+                    visible: false,
+                    css_classes: ['osd', 'circular'],
+                });
+                overlay.add_overlay(checkIcon);
+                const toggle = new Gtk.ToggleButton({
+                    child: overlay,
+                    sensitive: item.isUserScope,
+                    tooltip_text: item.isUserScope
+                        ? item.name
+                        : _('System wallpapers cannot be removed'),
+                    css_classes: ['flat'],
+                });
+                if (item.isUserScope) {
+                    toggle.connect('toggled', () => {
+                        if (toggle.active)
+                            selectedToRemove.add(item.path);
+                        else
+                            selectedToRemove.delete(item.path);
+                        checkIcon.visible = toggle.active;
+                        syncRemoveActions();
+                    });
+                    removableToggles.push(toggle);
+                }
+                tile.append(toggle);
+            } else {
+                tile.append(createInteractiveThumbnail({
+                    filePath: item.path,
+                    width: GRID_THUMB_WIDTH,
+                    height: GRID_THUMB_HEIGHT,
+                    thumbnailLoader,
+                    cancellable: installedThumbCancellable,
+                    active,
+                    onApply: () => {
+                        backgroundSettings.set_string(PICTURE_URI_KEY, item.uri);
+                        backgroundSettings.set_string(PICTURE_URI_DARK_KEY, item.uri);
+                        window.add_toast(new Adw.Toast({
+                            title: _('Applied wallpaper %s').format(item.name),
+                        }));
+                    },
+                    onRemove: item.isUserScope
+                        ? () => {
+                            deleteRecursive(Gio.File.new_for_path(item.path));
+                            syncAll({invalidateCache: true});
+                            window.add_toast(new Adw.Toast({
+                                title: _('Removed %s').format(item.name),
+                            }));
+                        }
+                        : null,
+                }));
+            }
             tile.append(new Gtk.Label({
                 label: item.name,
                 ellipsize: Pango.EllipsizeMode.END,
@@ -576,7 +715,41 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
             }));
             flowBox.append(tile);
         }
+        syncRemoveActions();
     };
+
+    selectModeButton.connect('toggled', () => {
+        if (installedPageOpen)
+            rebuildInstalledWallpapers();
+        else
+            syncRemoveActions();
+    });
+
+    selectAllRemoveButton.connect('clicked', () => {
+        const selectAll = selectedToRemove.size !== removableToggles.length;
+        for (const toggle of removableToggles)
+            toggle.active = selectAll;
+    });
+
+    removeSelectedButton.connect('clicked', () => {
+        const paths = [...selectedToRemove];
+        if (!paths.length)
+            return;
+        for (const path of paths) {
+            try {
+                deleteRecursive(Gio.File.new_for_path(path));
+            } catch {
+                // Ignore deletion errors.
+            }
+        }
+        selectModeButton.active = false;
+        syncAll({invalidateCache: true});
+        window.add_toast(new Adw.Toast({
+            title: paths.length === 1
+                ? _('Removed 1 wallpaper')
+                : _('Removed %d wallpapers').format(paths.length),
+        }));
+    });
 
     const syncAll = ({invalidateCache = false} = {}) => {
         if (invalidateCache)
@@ -588,8 +761,9 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
             installedDirty = true;
     };
 
+    let initialSyncDone = false;
     const scheduleSync = () => {
-        if (syncIdleId)
+        if (!initialSyncDone || syncIdleId)
             return;
 
         syncIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -626,17 +800,17 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         });
     };
 
-    const runInstall = pack => {
+    const runInstaller = (args, displayName, {onSuccess = null, onFailure = null} = {}) => {
         if (activeSubprocess)
             return;
 
-        progressBar.text = _('Installing %s wallpapers...').format(pack.name);
+        progressBar.text = _('Downloading %s wallpapers...').format(displayName);
         const cancellable = new Gio.Cancellable();
         activeCancellable = cancellable;
 
         try {
             const proc = Gio.Subprocess.new(
-                ['bash', scriptPath, pack.id],
+                ['bash', scriptPath, ...args],
                 Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE
             );
             activeSubprocess = proc;
@@ -668,13 +842,20 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
                 syncAll({invalidateCache: true});
 
                 if (success) {
-                    window.add_toast(new Adw.Toast({
-                        title: _('%s wallpapers installed').format(pack.name),
-                    }));
-                } else if (errorMessage) {
-                    window.add_toast(new Adw.Toast({
-                        title: _('Failed to install %s: %s').format(pack.name, errorMessage),
-                    }));
+                    if (onSuccess) {
+                        onSuccess();
+                    } else {
+                        window.add_toast(new Adw.Toast({
+                            title: _('%s wallpapers installed').format(displayName),
+                        }));
+                    }
+                } else {
+                    onFailure?.();
+                    if (errorMessage) {
+                        window.add_toast(new Adw.Toast({
+                            title: _('Failed to install %s: %s').format(displayName, errorMessage),
+                        }));
+                    }
                 }
             });
         } catch (e) {
@@ -682,11 +863,396 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
             activeSubprocess = null;
             activeCancellable = null;
             syncPackRows();
+            onFailure?.();
             window.add_toast(new Adw.Toast({
                 title: _('Failed to start installer: %s').format(e.message),
             }));
         }
     };
+
+    const runInstall = pack => runInstaller([pack.id], pack.name);
+
+    const importWallpaperFiles = (sourcePaths, subFolder = 'custom') => {
+        if (!sourcePaths.length) {
+            window.add_toast(new Adw.Toast({
+                title: _('No supported image files found'),
+            }));
+            return;
+        }
+        const safeSub = subFolder.replace(/[^A-Za-z0-9._-]/g, '') || 'custom';
+        const destDirPath = `${userBackgroundsDir()}/${safeSub}`;
+        const destDir = Gio.File.new_for_path(destDirPath);
+        if (!destDir.query_exists(null))
+            destDir.make_directory_with_parents(null);
+
+        let copied = 0;
+        for (const srcPath of sourcePaths) {
+            const srcFile = Gio.File.new_for_path(srcPath);
+            const basename = srcFile.get_basename();
+            if (!basename)
+                continue;
+            const destFile = destDir.get_child(basename);
+            try {
+                srcFile.copy(destFile, Gio.FileCopyFlags.OVERWRITE, null, null);
+                copied++;
+            } catch {
+                // Skip unreadable files.
+            }
+        }
+
+        if (copied > 0) {
+            syncAll({invalidateCache: true});
+            window.add_toast(new Adw.Toast({
+                title: copied === 1
+                    ? _('Added 1 wallpaper')
+                    : _('Added %d wallpapers').format(copied),
+            }));
+        } else {
+            window.add_toast(new Adw.Toast({
+                title: _('Failed to import selected wallpapers'),
+            }));
+        }
+    };
+
+    const pickLocalImages = () => {
+        const filter = new Gtk.FileFilter();
+        filter.set_name(_('Images (PNG, JPEG, WebP)'));
+        for (const pattern of ['*.png', '*.jpg', '*.jpeg', '*.webp', '*.PNG', '*.JPG', '*.JPEG', '*.WEBP'])
+            filter.add_pattern(pattern);
+
+        const filters = new Gio.ListStore({item_type: Gtk.FileFilter});
+        filters.append(filter);
+
+        const dialog = new Gtk.FileDialog({
+            title: _('Choose Wallpapers'),
+            filters,
+            default_filter: filter,
+        });
+        dialog.open_multiple(window, null, (source, res) => {
+            try {
+                const files = source.open_multiple_finish(res);
+                const paths = [];
+                for (let i = 0; i < files.get_n_items(); i++) {
+                    const file = files.get_item(i);
+                    const path = file?.get_path();
+                    if (path)
+                        paths.push(path);
+                }
+                importWallpaperFiles(paths, 'custom');
+            } catch {
+                // Cancelled by user.
+            }
+        });
+    };
+
+    const pickLocalFolder = () => {
+        const dialog = new Gtk.FileDialog({
+            title: _('Choose Wallpaper Folder'),
+        });
+        dialog.select_folder(window, null, (source, res) => {
+            try {
+                const folder = source.select_folder_finish(res);
+                const folderPath = folder?.get_path();
+                if (!folderPath)
+                    return;
+                const found = [];
+                collectWallpaperImages(folderPath, true, found);
+                importWallpaperFiles(
+                    found.map(item => item.path),
+                    folder.get_basename() || 'custom'
+                );
+            } catch {
+                // Cancelled by user.
+            }
+        });
+    };
+
+    const openRepositoryPicker = (stagingDir, collectionName) => {
+        const cleanupStaging = () => {
+            try {
+                deleteRecursive(Gio.File.new_for_path(stagingDir));
+            } catch {
+                // Ignore cleanup errors.
+            }
+        };
+
+        const found = [];
+        collectWallpaperImages(stagingDir, true, found);
+        found.sort((a, b) =>
+            a.name.localeCompare(b.name, undefined, {sensitivity: 'base'})
+        );
+        if (!found.length) {
+            cleanupStaging();
+            window.add_toast(new Adw.Toast({
+                title: _('No supported image files found in repository'),
+            }));
+            return;
+        }
+
+        const pickerCancellable = new Gio.Cancellable();
+        const selected = new Set();
+        const itemToggles = [];
+
+        const pickerFlow = new Gtk.FlowBox({
+            selection_mode: Gtk.SelectionMode.NONE,
+            homogeneous: true,
+            max_children_per_line: 3,
+            min_children_per_line: 2,
+            row_spacing: 12,
+            column_spacing: 12,
+            margin_top: 12,
+            margin_bottom: 16,
+            margin_start: 16,
+            margin_end: 16,
+            valign: Gtk.Align.START,
+        });
+        const pickerScrolled = new Gtk.ScrolledWindow({
+            child: pickerFlow,
+            vexpand: true,
+            hexpand: true,
+        });
+
+        const pickerHeader = new Adw.HeaderBar();
+        const selectAllButton = new Gtk.Button({
+            label: _('Select All'),
+        });
+        const saveButton = new Gtk.Button({
+            label: _('Save (0)'),
+            sensitive: false,
+            css_classes: ['suggested-action'],
+        });
+        pickerHeader.pack_start(selectAllButton);
+        pickerHeader.pack_end(saveButton);
+
+        const syncPickerActions = () => {
+            const count = selected.size;
+            saveButton.label = _('Save (%d)').format(count);
+            saveButton.sensitive = count > 0;
+            selectAllButton.label = count === found.length
+                ? _('Clear')
+                : _('Select All');
+        };
+
+        for (const item of found) {
+            const overlay = new Gtk.Overlay({
+                width_request: GRID_THUMB_WIDTH,
+                height_request: GRID_THUMB_HEIGHT,
+                halign: Gtk.Align.CENTER,
+                valign: Gtk.Align.CENTER,
+            });
+            overlay.set_child(createUniformThumbnail(
+                item.path,
+                GRID_THUMB_WIDTH,
+                GRID_THUMB_HEIGHT,
+                thumbnailLoader,
+                pickerCancellable
+            ));
+
+            const checkIcon = new Gtk.Image({
+                icon_name: 'object-select-symbolic',
+                pixel_size: 14,
+                halign: Gtk.Align.END,
+                valign: Gtk.Align.END,
+                margin_bottom: 6,
+                margin_end: 6,
+                visible: false,
+                css_classes: ['osd', 'circular'],
+            });
+            overlay.add_overlay(checkIcon);
+
+            const toggle = new Gtk.ToggleButton({
+                child: overlay,
+                css_classes: ['flat'],
+            });
+            toggle.connect('toggled', () => {
+                const active = toggle.active;
+                if (active)
+                    selected.add(item.path);
+                else
+                    selected.delete(item.path);
+                checkIcon.visible = active;
+                syncPickerActions();
+            });
+            itemToggles.push(toggle);
+
+            const tile = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 6,
+                halign: Gtk.Align.CENTER,
+            });
+            tile.append(toggle);
+            tile.append(new Gtk.Label({
+                label: item.name,
+                ellipsize: Pango.EllipsizeMode.END,
+                max_width_chars: 20,
+                css_classes: ['caption', 'dim-label'],
+            }));
+            pickerFlow.append(tile);
+        }
+
+        selectAllButton.connect('clicked', () => {
+            const selectAll = selected.size !== found.length;
+            for (const toggle of itemToggles)
+                toggle.active = selectAll;
+        });
+
+        const pickerToolbar = new Adw.ToolbarView();
+        pickerToolbar.add_top_bar(pickerHeader);
+        pickerToolbar.set_content(pickerScrolled);
+        const pickerSubpage = new Adw.NavigationPage({
+            title: _('Select Wallpapers (%s)').format(collectionName),
+            child: pickerToolbar,
+        });
+
+        saveButton.connect('clicked', () => {
+            importWallpaperFiles([...selected], collectionName);
+            pickerCancellable.cancel();
+            cleanupStaging();
+            pickerToolbar.get_ancestor(Adw.NavigationView)?.pop();
+        });
+
+        pickerSubpage.connect('hidden', () => {
+            pickerCancellable.cancel();
+            cleanupStaging();
+        });
+
+        if (window._preferencesLayout)
+            window._preferencesLayout.pushSubpage(pickerSubpage);
+        else
+            window.push_subpage(pickerSubpage);
+    };
+
+    const stageAndBrowseRepository = (url, collectionName) => {
+        if (activeSubprocess)
+            return;
+        const stagingDir = GLib.dir_make_tmp('simple-taskbar-repo-XXXXXX');
+        runInstaller(['stage-repo', url, stagingDir], collectionName, {
+            onSuccess: () => openRepositoryPicker(stagingDir, collectionName),
+            onFailure: () => {
+                try {
+                    deleteRecursive(Gio.File.new_for_path(stagingDir));
+                } catch {
+                    // Ignore cleanup errors.
+                }
+            },
+        });
+    };
+
+    const promptRepositoryDownload = () => {
+        if (activeSubprocess)
+            return;
+
+        const dialog = new Adw.AlertDialog({
+            heading: _('Download from Wallpaper Repository'),
+            body: _('Enter a Git repository URL to browse and select wallpapers for your collection.'),
+        });
+        dialog.add_response('cancel', _('Cancel'));
+        dialog.add_response('browse', _('Browse Images'));
+        dialog.set_response_appearance('browse', Adw.ResponseAppearance.SUGGESTED);
+        dialog.set_default_response('browse');
+
+        const box = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 10,
+            margin_top: 6,
+        });
+        const urlEntry = new Gtk.Entry({
+            placeholder_text: 'https://github.com/user/wallpapers.git',
+            activates_default: true,
+        });
+        const nameEntry = new Gtk.Entry({
+            placeholder_text: _('Collection name (optional)'),
+            activates_default: true,
+        });
+        box.append(urlEntry);
+        box.append(nameEntry);
+        dialog.set_extra_child(box);
+
+        dialog.connect('response', (_dlg, response) => {
+            if (response !== 'browse')
+                return;
+            const url = urlEntry.get_text().trim();
+            if (!url)
+                return;
+            const customName = nameEntry.get_text().trim();
+            const collectionName = customName ||
+                GLib.path_get_basename(url).replace(/\.git$/i, '') ||
+                'custom-repo';
+            stageAndBrowseRepository(url, collectionName);
+        });
+        dialog.present(window);
+    };
+
+    const openOnlineGallery = () => {
+        const galleryPage = new Adw.PreferencesPage();
+        const reposGroup = new Adw.PreferencesGroup({
+            title: _('Popular Wallpaper Repositories'),
+            description: _('Browse a repository and pick individual images to save to your collection'),
+        });
+        for (const repo of getPopularWallpaperRepositories()) {
+            const row = new Adw.ActionRow({
+                title: repo.name,
+                subtitle: repo.description,
+                activatable: true,
+            });
+            row.set_title_lines(1);
+            row.set_subtitle_lines(2);
+            const browseButton = new Gtk.Button({
+                label: _('Browse'),
+                valign: Gtk.Align.CENTER,
+                css_classes: ['suggested-action'],
+            });
+            browseButton.connect('clicked', () => {
+                galleryToolbar.get_ancestor(Adw.NavigationView)?.pop();
+                stageAndBrowseRepository(repo.url, repo.id);
+            });
+            row.connect('activated', () => {
+                galleryToolbar.get_ancestor(Adw.NavigationView)?.pop();
+                stageAndBrowseRepository(repo.url, repo.id);
+            });
+            row.add_suffix(browseButton);
+            reposGroup.add(row);
+        }
+
+        const customGroup = new Adw.PreferencesGroup({
+            title: _('Custom Source'),
+        });
+        const customRepoRow = new Adw.ActionRow({
+            title: _('Custom Git Repository'),
+            subtitle: _('Enter any Git repository URL to browse its wallpapers'),
+            icon_name: 'folder-download-symbolic',
+            activatable: true,
+        });
+        customRepoRow.add_suffix(new Gtk.Image({
+            icon_name: 'go-next-symbolic',
+            valign: Gtk.Align.CENTER,
+            css_classes: ['dim-label'],
+        }));
+        customRepoRow.connect('activated', () => {
+            galleryToolbar.get_ancestor(Adw.NavigationView)?.pop();
+            promptRepositoryDownload();
+        });
+        customGroup.add(customRepoRow);
+
+        galleryPage.add(reposGroup);
+        galleryPage.add(customGroup);
+
+        const galleryToolbar = new Adw.ToolbarView();
+        galleryToolbar.add_top_bar(new Adw.HeaderBar());
+        galleryToolbar.set_content(galleryPage);
+        const gallerySubpage = new Adw.NavigationPage({
+            title: _('Online Gallery'),
+            child: galleryToolbar,
+        });
+
+        if (window._preferencesLayout)
+            window._preferencesLayout.pushSubpage(gallerySubpage);
+        else
+            window.push_subpage(gallerySubpage);
+    };
+
+    addImagesHeaderButton.connect('clicked', pickLocalImages);
+    addFolderHeaderButton.connect('clicked', pickLocalFolder);
 
     stopButton.connect('clicked', () => {
         activeSubprocess?.force_exit();
@@ -746,14 +1312,77 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         Gio.SettingsBindFlags.DEFAULT
     );
 
+    const addImagesRow = new Adw.ActionRow({
+        title: _('Add Images from Computer'),
+        subtitle: _('Choose PNG, JPEG, or WebP files using the file picker'),
+        icon_name: 'document-open-symbolic',
+        activatable: true,
+    });
+    addImagesRow.add_suffix(new Gtk.Image({
+        icon_name: 'go-next-symbolic',
+        valign: Gtk.Align.CENTER,
+        css_classes: ['dim-label'],
+    }));
+    addImagesRow.connect('activated', pickLocalImages);
+
+    const addFolderRow = new Adw.ActionRow({
+        title: _('Add Folder from Computer'),
+        subtitle: _('Import all wallpapers from a local folder'),
+        icon_name: 'folder-open-symbolic',
+        activatable: true,
+    });
+    addFolderRow.add_suffix(new Gtk.Image({
+        icon_name: 'go-next-symbolic',
+        valign: Gtk.Align.CENTER,
+        css_classes: ['dim-label'],
+    }));
+    addFolderRow.connect('activated', pickLocalFolder);
+
+    const onlineGalleryRow = new Adw.ActionRow({
+        title: _('Online Gallery'),
+        subtitle: _('Browse popular wallpaper repositories and pick images to save'),
+        icon_name: 'web-browser-symbolic',
+        activatable: true,
+    });
+    onlineGalleryRow.add_suffix(new Gtk.Image({
+        icon_name: 'go-next-symbolic',
+        valign: Gtk.Align.CENTER,
+        css_classes: ['dim-label'],
+    }));
+    onlineGalleryRow.connect('activated', openOnlineGallery);
+
+    const downloadRepoRow = new Adw.ActionRow({
+        title: _('Download from Repository'),
+        subtitle: _('Clone wallpapers from any Git repository URL'),
+        icon_name: 'folder-download-symbolic',
+        activatable: true,
+    });
+    downloadRepoRow.add_suffix(new Gtk.Image({
+        icon_name: 'go-next-symbolic',
+        valign: Gtk.Align.CENTER,
+        css_classes: ['dim-label'],
+    }));
+    downloadRepoRow.connect('activated', promptRepositoryDownload);
+
     group.add(progressRow);
     group.add(preserveRow);
+    group.add(onlineGalleryRow);
+    group.add(addImagesRow);
+    group.add(addFolderRow);
+    group.add(downloadRepoRow);
     group.add(installedNavRow);
 
     const lightId = backgroundSettings.connect(`changed::${PICTURE_URI_KEY}`, scheduleSync);
     const darkId = backgroundSettings.connect(`changed::${PICTURE_URI_DARK_KEY}`, scheduleSync);
     const colorSchemeId = interfaceSettings?.connect(`changed::${COLOR_SCHEME_KEY}`, scheduleSync) ?? 0;
+    const mapSignalId = page.connect('map', () => {
+        if (initialSyncDone)
+            return;
+        initialSyncDone = true;
+        syncAll();
+    });
     window.connect('close-request', () => {
+        page.disconnect(mapSignalId);
         stopPulse();
         stopSyncIdle();
         packThumbCancellable.cancel();
@@ -767,6 +1396,4 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         activeSubprocess?.force_exit();
         activeCancellable?.cancel();
     });
-
-    syncAll();
 }

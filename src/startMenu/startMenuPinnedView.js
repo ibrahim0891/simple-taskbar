@@ -140,7 +140,7 @@ export class StartMenuPinnedViewBuilder {
             ? tileWidthOverride - 12
             : TILE_SURFACE_WIDTH;
         const surfaceHeight = iconSize > 32
-            ? TILE_SURFACE_HEIGHT + (iconSize - 32) + 4
+            ? TILE_SURFACE_HEIGHT + (iconSize - 32) + 8
             : TILE_SURFACE_HEIGHT;
         const surface = new St.Bin({
             style_class: 'simple-taskbar-windows-start-app-surface',

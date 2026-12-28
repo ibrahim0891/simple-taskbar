@@ -38,6 +38,7 @@ const DOCK_SETTING_KEYS = new Map([
         'dock-transparency-dynamic-animation-time',
     ],
     ['custom-panel-color-enabled', 'dock-custom-panel-color-enabled'],
+    ['adaptive-panel-color-enabled', 'dock-adaptive-panel-color-enabled'],
     ['custom-panel-color', 'dock-custom-panel-color'],
     ['panel-theme-follow-system', 'dock-panel-theme-follow-system'],
     ['panel-theme', 'dock-panel-theme'],

@@ -4,6 +4,10 @@
 import Cogl from 'gi://Cogl';
 
 import {preservePanelBlurRadiusStyle, syncPanelBlurCornerRadius} from '../integration/blurMyShellRuntime.js';
+import {
+    adaptivePanelBackgroundStyle,
+    syncAdaptiveForegroundClass,
+} from './adaptivePanelColorController.js';
 import {panelPosition} from '../shared/panelPositionUtils.js';
 import {DEFAULT_PANEL_BACKGROUND} from '../shared/styleUtils.js';
 import {syncPanelBlurClasses} from './panelStyleClasses.js';
@@ -133,14 +137,25 @@ export function panelSurfaceStyle(actor, settings, {
     floating,
     radius,
     baseStyle = '',
+    adaptiveState = null,
 }) {
     syncPanelBlurClasses(actor, blurActive, light);
+    syncAdaptiveForegroundClass(actor, blurActive ? null : adaptiveState);
     if (floating)
         syncPanelBlurCornerRadius(actor, radius);
     if (blurActive) {
         return floating
             ? [baseStyle, floatingBlurPanelStyle(settings, light, borderEnabled, radius)].filter(Boolean).join('; ')
             : preservePanelBlurRadiusStyle(actor, baseStyle);
+    }
+
+    if (adaptiveState) {
+        return adaptivePanelBackgroundStyle(settings, adaptiveState, {
+            baseStyle,
+            floating,
+            radius,
+            opacity: panelTransparencyOpacity(settings),
+        });
     }
 
     return dynamicPanelBackgroundStyle(settings, {

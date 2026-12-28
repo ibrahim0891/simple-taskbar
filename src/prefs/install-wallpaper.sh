@@ -58,8 +58,53 @@ case "$PACK_ID" in
         echo "Installing to $DEST_ROOT/ubuntu ..."
         copy_images "$TMP_DIR/ubuntu" "$DEST_ROOT/ubuntu"
         ;;
+    repo)
+        REPO_URL="${2:-}"
+        RAW_NAME="${3:-}"
+        if [ -z "$REPO_URL" ]; then
+            echo "Error: repository URL is required." >&2
+            exit 2
+        fi
+        case "$REPO_URL" in
+            https://*|http://*|git@*) ;;
+            *)
+                echo "Error: unsupported repository URL." >&2
+                exit 2
+                ;;
+        esac
+        if [ -z "$RAW_NAME" ]; then
+            RAW_NAME=$(basename "${REPO_URL%.git}")
+        fi
+        SAFE_NAME=$(printf '%s' "$RAW_NAME" | tr -cd 'A-Za-z0-9._-')
+        SAFE_NAME="${SAFE_NAME:-custom-repo}"
+        echo "Cloning $REPO_URL..."
+        git clone --depth=1 --progress "$REPO_URL" "$TMP_DIR/repo" 2>&1
+        echo "Installing to $DEST_ROOT/$SAFE_NAME ..."
+        copy_images "$TMP_DIR/repo" "$DEST_ROOT/$SAFE_NAME"
+        PACK_ID="$SAFE_NAME"
+        ;;
+    stage-repo)
+        REPO_URL="${2:-}"
+        STAGING_DIR="${3:-}"
+        if [ -z "$REPO_URL" ] || [ -z "$STAGING_DIR" ]; then
+            echo "Error: repository URL and staging directory are required." >&2
+            exit 2
+        fi
+        case "$REPO_URL" in
+            https://*|http://*|git@*) ;;
+            *)
+                echo "Error: unsupported repository URL." >&2
+                exit 2
+                ;;
+        esac
+        echo "Cloning $REPO_URL..."
+        git clone --depth=1 --progress "$REPO_URL" "$TMP_DIR/repo" 2>&1
+        echo "Collecting images..."
+        copy_images "$TMP_DIR/repo" "$STAGING_DIR"
+        exit 0
+        ;;
     *)
-        echo "Usage: $0 {mactahoe|windows11|windows10|ubuntu}" >&2
+        echo "Usage: $0 {mactahoe|windows11|windows10|ubuntu|repo <url> [name]|stage-repo <url> <dir>}" >&2
         exit 2
         ;;
 esac

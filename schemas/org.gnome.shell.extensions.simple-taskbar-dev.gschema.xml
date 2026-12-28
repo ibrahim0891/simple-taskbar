@@ -393,6 +393,10 @@
       <default>false</default>
       <summary>Use a custom taskbar color</summary>
     </key>
+    <key name="adaptive-panel-color-enabled" type="b">
+      <default>true</default>
+      <summary>Adapt taskbar color to the background or maximized window</summary>
+    </key>
     <key name="custom-panel-color" type="s">
       <default>'#18181b'</default>
       <summary>Custom taskbar color</summary>

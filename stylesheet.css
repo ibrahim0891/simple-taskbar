@@ -3009,7 +3009,7 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
 .simple-taskbar-spotlight .simple-taskbar-windows-start-app-tile-label {
     font-size: 12px;
     font-weight: 500;
-    height: 30px;
+    height: 34px;
     margin-top: 4px;
 }
 
@@ -4269,3 +4269,36 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
     opacity: 0.55;
     text-decoration: line-through;
 }
+
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg *,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg .panel-button,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg .panel-button .system-status-icon,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg .panel-button .panel-status-indicators-box,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg .panel-button .panel-status-indicators-box StIcon,
+.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg,
+.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg * {
+    color: rgba(0, 0, 0, 0.9);
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg #panelActivities .workspace-dot,
+.simple-taskbar-panel.simple-taskbar-adaptive-dark-fg #panelActivities .workspace-dot {
+    background-color: rgba(0, 0, 0, 0.9);
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg *,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg .panel-button,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg .panel-button .system-status-icon,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg .panel-button .panel-status-indicators-box,
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg .panel-button .panel-status-indicators-box StIcon,
+.simple-taskbar-panel.simple-taskbar-adaptive-light-fg,
+.simple-taskbar-panel.simple-taskbar-adaptive-light-fg * {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+#panel.simple-taskbar-panel.simple-taskbar-adaptive-light-fg #panelActivities .workspace-dot,
+.simple-taskbar-panel.simple-taskbar-adaptive-light-fg #panelActivities .workspace-dot {
+    background-color: rgba(255, 255, 255, 0.9);
+}
+

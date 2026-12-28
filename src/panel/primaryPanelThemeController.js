@@ -31,6 +31,7 @@ import {
     LIGHT_BLUR_OVERLAY_CLASS,
 } from './panelStyleClasses.js';
 import {panelPosition} from '../shared/panelPositionUtils.js';
+import {AdaptivePanelColorController} from './adaptivePanelColorController.js';
 import {panelSurfaceStyle} from './panelBackgroundStyle.js';
 import {connectPanelAppearanceSignals} from './panelSettingsSignals.js';
 import {taskbarGeometryEnabled} from '../shared/panelModeSettings.js';
@@ -68,6 +69,12 @@ export class PrimaryPanelThemeController {
         this._applyingTransparency = false;
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
         this._stSettings = St.Settings.get();
+        this._adaptiveColorController = new AdaptivePanelColorController({
+            settings: this._settings,
+            getMonitor: () => Main.layoutManager.primaryMonitor,
+            getGeometry: () => this._getPanelGeometry(Main.layoutManager.primaryMonitor),
+            onColorChanged: () => this.applyTheme(),
+        });
     }
 
     connectSignals(onWindowsXpThemeChanged) {
@@ -153,12 +160,19 @@ export class PrimaryPanelThemeController {
 
     applyTheme() {
         const light = this._usesLightTheme();
-        Main.panel.remove_style_class_name(
-            light ? 'simple-taskbar-theme-dark' : 'simple-taskbar-theme-light'
-        );
-        Main.panel.add_style_class_name(
-            light ? 'simple-taskbar-theme-light' : 'simple-taskbar-theme-dark'
-        );
+        const wantLight = Boolean(light);
+        if (Main.panel.has_style_class_name('simple-taskbar-theme-light') !== wantLight) {
+            if (wantLight)
+                Main.panel.add_style_class_name('simple-taskbar-theme-light');
+            else
+                Main.panel.remove_style_class_name('simple-taskbar-theme-light');
+        }
+        if (Main.panel.has_style_class_name('simple-taskbar-theme-dark') === wantLight) {
+            if (wantLight)
+                Main.panel.remove_style_class_name('simple-taskbar-theme-dark');
+            else
+                Main.panel.add_style_class_name('simple-taskbar-theme-dark');
+        }
         if (this._settings.get_boolean('windows-xp-theme-enabled'))
             Main.panel.add_style_class_name(XP_PANEL_CLASS);
         else
@@ -201,6 +215,7 @@ export class PrimaryPanelThemeController {
             floating,
             radius,
             baseStyle: this._oldPanelStyle,
+            adaptiveState: this._adaptiveColorController?.getAdaptiveState() ?? null,
         }));
     }
 
@@ -238,10 +253,14 @@ export class PrimaryPanelThemeController {
         Main.panel.remove_style_class_name(XP_PANEL_CLASS);
         Main.panel.remove_style_class_name(WINDOWS_10_PANEL_CLASS);
         Main.panel.remove_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
+        Main.panel.remove_style_class_name('simple-taskbar-adaptive-dark-fg');
+        Main.panel.remove_style_class_name('simple-taskbar-adaptive-light-fg');
         Main.panel.set_style(this._oldPanelStyle);
     }
 
     destroy() {
+        this._adaptiveColorController?.destroy();
+        this._adaptiveColorController = null;
         if (this._transparencyRepairId) {
             GLib.Source.remove(this._transparencyRepairId);
             this._transparencyRepairId = 0;
@@ -311,6 +330,10 @@ export class PrimaryPanelThemeController {
             return false;
         if (blurStyle !== null && blurStyle !== BLUR_MY_SHELL_PANEL_TRANSPARENT)
             return shellMenusUseLightTheme();
+
+        const adaptiveState = this._adaptiveColorController?.getAdaptiveState();
+        if (adaptiveState)
+            return adaptiveState.darkText;
 
         if (!this._settings.get_boolean('panel-theme-follow-system'))
             return this._settings.get_string('panel-theme') === 'light';

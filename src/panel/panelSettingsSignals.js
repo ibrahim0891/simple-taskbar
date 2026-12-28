@@ -34,6 +34,7 @@ const PANEL_BACKGROUND_KEYS = [
     'transparency-dynamic-level',
     'transparency-dynamic-animation-time',
     'custom-panel-color-enabled',
+    'adaptive-panel-color-enabled',
     'custom-panel-color',
     'custom-panel-gradient-enabled',
     'custom-panel-gradient-color',

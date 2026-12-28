@@ -16,6 +16,7 @@ import {
     DOCK_BOX_NAME,
     panelBlurIsActive,
 } from '../integration/blurMyShellRuntime.js';
+import {AdaptivePanelColorController} from './adaptivePanelColorController.js';
 import {panelSurfaceStyle} from './panelBackgroundStyle.js';
 import {
     BLUR_MY_SHELL_PANEL_CLASSES,
@@ -374,6 +375,8 @@ export class ExtensionPanelController {
     }
 
     destroy() {
+        this._adaptiveColorController?.destroy();
+        this._adaptiveColorController = null;
         this._core.taskbarController.disableHoverAnimations();
         if (this._themeSyncLaterId) {
             global.compositor.get_laters().remove(this._themeSyncLaterId);
@@ -886,6 +889,14 @@ export class ExtensionPanelController {
         syncSecondaryPanelClasses(this.actor, this._settings, {
             keptClasses: actorStyleClasses(this.actor, BLUR_MY_SHELL_PANEL_CLASSES),
         });
+        if (!this._adaptiveColorController) {
+            this._adaptiveColorController = new AdaptivePanelColorController({
+                settings: this._settings,
+                getMonitor: () => this._monitor,
+                getGeometry: () => this._panelGeometry(),
+                onColorChanged: () => this.syncTheme(),
+            });
+        }
         const windowsXpThemeEnabled = this._settings.get_boolean('windows-xp-theme-enabled');
         const floating = Boolean(this._geometryController);
         this.actor.set_style(panelSurfaceStyle(this.actor, this._settings, {
@@ -897,6 +908,7 @@ export class ExtensionPanelController {
             blurActive: !windowsXpThemeEnabled && blurActive,
             floating,
             radius: floating ? floatingPanelCornerRadius(this._settings, this._monitor) : 0,
+            adaptiveState: this._adaptiveColorController.getAdaptiveState(),
         }));
     }
 

@@ -159,12 +159,19 @@ export function addTransparencyRows(group, settings, connectSettings, {
 }
 
 export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, textColorTooltip}) {
+    const adaptiveKey = `${keyPrefix}adaptive-panel-color-enabled`;
     const enabledKey = `${keyPrefix}custom-panel-color-enabled`;
     const gradientKey = `${keyPrefix}custom-panel-gradient-enabled`;
     const followKey = `${keyPrefix}panel-theme-follow-system`;
     const themeKey = `${keyPrefix}panel-theme`;
     const colorKey = `${keyPrefix}custom-panel-color`;
     const gradientColorKey = `${keyPrefix}custom-panel-gradient-color`;
+    const adaptiveRow = createSwitchRow(settings, {
+        key: adaptiveKey,
+        title: _('Adaptive Color'),
+    });
+    adaptiveRow.tooltip_text = _('Match the panel color to the background or maximized window');
+    group.add(addIcon(adaptiveRow, 'color-select-symbolic'));
     const background = () => {
         if (!settings.get_boolean(enabledKey))
             return 'default';
@@ -229,10 +236,16 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
     let state = {available: true, blocked: false, blockedText: ''};
     const sync = () => {
         const {available, blocked, blockedText} = state;
-        const current = blocked ? 'default' : background();
-        const usable = available && !blocked;
-        setUnavailableReason(backgroundRow, blocked ? blockedText : '');
-        backgroundRow.sensitive &&= available;
+        const adaptive = settings.get_boolean(adaptiveKey);
+        const current = blocked || adaptive ? 'default' : background();
+        const usable = available && !blocked && !adaptive;
+        setUnavailableReason(adaptiveRow, blocked ? blockedText : '');
+        adaptiveRow.sensitive &&= available;
+        setUnavailableReason(
+            backgroundRow,
+            blocked ? blockedText : adaptive ? _('Turn off Adaptive Color to choose a custom fill') : ''
+        );
+        backgroundRow.sensitive &&= available && !adaptive;
         singleColorRow.visible = current === 'color';
         gradientColorsRow.visible = current === 'gradient';
         directionRow.visible = current === 'gradient';
@@ -240,7 +253,7 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
         for (const row of [singleColorRow, gradientColorsRow, directionRow, textColorRow])
             row.sensitive = usable;
     };
-    for (const key of [enabledKey, gradientKey])
+    for (const key of [adaptiveKey, enabledKey, gradientKey])
         connectSettings(settings, `changed::${key}`, sync);
     return {
         sync(available, blocked, blockedText) {

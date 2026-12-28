@@ -663,19 +663,27 @@ function applyInitialPanelModeSettings(settings, mode) {
     } else if (mode === PANEL_MODE_MACOS_DOCK) {
         applyDefaultPanelSettings(settings);
         applyMacosDockDefaults(settings);
+        settings.set_boolean('adaptive-panel-color-enabled', false);
+        settings.set_boolean('dock-adaptive-panel-color-enabled', false);
     } else if (mode === PANEL_MODE_UBUNTU) {
         applyDefaultPanelSettings(settings);
         applyUbuntuDockDefaults(settings);
+        settings.set_boolean('adaptive-panel-color-enabled', false);
+        settings.set_boolean('dock-adaptive-panel-color-enabled', false);
     } else if (mode === PANEL_MODE_FLOATING_ISLAND) {
         applyFloatingIslandDefaults(settings);
+        settings.set_boolean('adaptive-panel-color-enabled', false);
     } else if (mode === PANEL_MODE_WINDOWS_10) {
         applyWindows10ThemeDefaults(settings);
+        settings.set_boolean('adaptive-panel-color-enabled', false);
     } else if (mode === PANEL_MODE_WINDOWS_11) {
         applyWindows11ThemeDefaults(settings);
+        settings.set_boolean('adaptive-panel-color-enabled', false);
     } else if (mode === PANEL_MODE_WINDOWS_XP) {
         settings.set_boolean('activities-button-visible', false);
         applyWindowsXpThemeAppearance(settings);
         applyWindowsXpThemeSettings(settings);
+        settings.set_boolean('adaptive-panel-color-enabled', false);
     }
 }
 

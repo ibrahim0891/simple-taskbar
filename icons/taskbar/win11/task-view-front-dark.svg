@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <title>Windows 11 Task View Front (Dark)</title>
+  <defs>
+    <linearGradient id="win11-tv-front-dark" x1="3" y1="8" x2="16" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D4D8DF"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="8" width="13" height="13" rx="2.4" fill="url(#win11-tv-front-dark)"/>
+</svg>

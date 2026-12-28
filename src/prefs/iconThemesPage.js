@@ -542,8 +542,9 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
             installedDirty = true;
     };
 
+    let initialSyncDone = false;
     const scheduleSync = () => {
-        if (syncIdleId)
+        if (!initialSyncDone || syncIdleId)
             return;
 
         syncIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -705,7 +706,14 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
         `changed::${ICON_THEME_KEY}`,
         scheduleSync
     );
+    const mapSignalId = page.connect('map', () => {
+        if (initialSyncDone)
+            return;
+        initialSyncDone = true;
+        syncAll();
+    });
     window.connect('close-request', () => {
+        page.disconnect(mapSignalId);
         stopPulse();
         stopSyncIdle();
         stopRebuildIdle();
@@ -716,6 +724,4 @@ export function addIconThemesGroups({window, page, settings, extensionPath}) {
         activeSubprocess?.force_exit();
         activeCancellable?.cancel();
     });
-
-    syncAll();
 }

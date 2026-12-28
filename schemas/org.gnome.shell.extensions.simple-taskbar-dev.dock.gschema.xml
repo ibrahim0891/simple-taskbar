@@ -229,6 +229,10 @@
       <default>false</default>
       <summary>Use a custom Dock color</summary>
     </key>
+    <key name="dock-adaptive-panel-color-enabled" type="b">
+      <default>true</default>
+      <summary>Adapt Dock color to the background or maximized window</summary>
+    </key>
     <key name="dock-custom-panel-color" type="s">
       <default>'#18181b'</default>
       <summary>Custom Dock color</summary>
