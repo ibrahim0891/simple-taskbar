@@ -23,7 +23,9 @@ import {
 } from '../shared/panelSizing.js';
 import {dockFloatingEnabled, floatingTaskbarEnabled} from '../shared/panelModeSettings.js';
 import {CachedSettings} from '../shared/remappedSettings.js';
+import {setStyleClass} from '../shared/styleUtils.js';
 import {DOCK_AUTO_HIDE_SETTINGS, autoHideRevealsInOverview} from '../shared/autoHideSettings.js';
+import {shellMenusUseLightTheme} from '../themeUtils.js';
 
 const SHELL_VERSION = parseInt(Config.PACKAGE_VERSION);
 const OVERVIEW_LABEL_MARGIN = 60;
@@ -103,6 +105,12 @@ export class OverviewIntegration {
         this._settings.connectObject(
             'changed::dock-floating-gap', () => this.queueRelayout(),
             'changed::dock-highlight-edge-gap', () => this.queueRelayout(),
+            'changed::panel-theme-follow-system', () => this._syncOverviewTheme(),
+            'changed::panel-theme', () => this._syncOverviewTheme(),
+            this
+        );
+        St.Settings.get().connectObject(
+            'notify::color-scheme', () => this._syncOverviewTheme(),
             this
         );
         Main.overview.connectObject(
@@ -140,14 +148,30 @@ export class OverviewIntegration {
                 }
             }, this);
         }
+        this._syncOverviewTheme();
         this._syncStartupOverview();
         this._syncDashVisibility();
         this._watchDashVisibility();
         this._adaptAllocation();
     }
 
+    _syncOverviewTheme() {
+        const group = Main.layoutManager.overviewGroup;
+        if (!group)
+            return;
+
+        const light = this._settings.get_boolean('panel-theme-follow-system')
+            ? shellMenusUseLightTheme()
+            : this._settings.get_string('panel-theme') === 'light';
+        setStyleClass(group, 'simple-taskbar-overview-light', light);
+    }
+
     destroy() {
         const restoreVisible = this._shouldHideDash();
+        Main.layoutManager.overviewGroup?.remove_style_class_name(
+            'simple-taskbar-overview-light'
+        );
+        St.Settings.get().disconnectObject(this);
         this._cancelStartupOverview();
         this._cancelDashVisibilityRepair();
         this._disconnectAppSpreadSignal();

@@ -8,6 +8,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
+import Soup from 'gi://Soup?version=3.0';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -27,6 +28,58 @@ const ROW_THUMB_HEIGHT = 44;
 const GRID_THUMB_WIDTH = 168;
 const GRID_THUMB_HEIGHT = 104;
 const THUMB_RADIUS = 8;
+const REMOTE_PAGE_SIZE = 24;
+const REMOTE_IMAGE_EXT_RE = /\.(jpe?g|png|webp)$/i;
+
+function parseGitHubRepo(url) {
+    const match = url.trim().match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+?)(?:\.git)?\/?$/i);
+    if (!match)
+        return null;
+    return {owner: match[1], repo: match[2]};
+}
+
+function sendSoupReadBytes(session, url, cancellable) {
+    return new Promise((resolve, reject) => {
+        const msg = Soup.Message.new('GET', url);
+        msg.request_headers.append('User-Agent', 'Simple-Taskbar');
+        session.send_and_read_async(msg, GLib.PRIORITY_DEFAULT, cancellable, (_src, res) => {
+            try {
+                const bytes = session.send_and_read_finish(res);
+                if (msg.status_code < 200 || msg.status_code >= 300) {
+                    reject(new Error(`HTTP ${msg.status_code}`));
+                    return;
+                }
+                resolve(bytes);
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
+}
+
+async function fetchGitHubImageEntries(session, owner, repo, cancellable) {
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/HEAD?recursive=1`;
+    const bytes = await sendSoupReadBytes(session, apiUrl, cancellable);
+    const json = JSON.parse(new TextDecoder().decode(bytes.get_data()));
+    const tree = Array.isArray(json?.tree) ? json.tree : [];
+    const entries = [];
+    for (const item of tree) {
+        if (item?.type !== 'blob' || typeof item.path !== 'string')
+            continue;
+        if (!REMOTE_IMAGE_EXT_RE.test(item.path))
+            continue;
+        const encodedPath = item.path.split('/').map(encodeURIComponent).join('/');
+        entries.push({
+            path: item.path,
+            name: GLib.path_get_basename(item.path),
+            rawUrl: `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/HEAD/${encodedPath}`,
+        });
+    }
+    entries.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, {sensitivity: 'base'})
+    );
+    return entries;
+}
 
 function getWallpaperPacks() {
     return [
@@ -298,6 +351,44 @@ function createUniformThumbnail(filePath, width, height, thumbnailLoader, cancel
     return box;
 }
 
+function createSelectableThumbnail(thumbnailWidget, {
+    width,
+    height,
+    sensitive = true,
+    tooltipText = null,
+    onToggled = null,
+}) {
+    const overlay = new Gtk.Overlay({
+        width_request: width,
+        height_request: height,
+        halign: Gtk.Align.CENTER,
+        valign: Gtk.Align.CENTER,
+    });
+    overlay.set_child(thumbnailWidget);
+    const checkIcon = new Gtk.Image({
+        icon_name: 'object-select-symbolic',
+        pixel_size: 14,
+        halign: Gtk.Align.END,
+        valign: Gtk.Align.END,
+        margin_bottom: 6,
+        margin_end: 6,
+        visible: false,
+        css_classes: ['osd', 'circular'],
+    });
+    overlay.add_overlay(checkIcon);
+    const toggle = new Gtk.ToggleButton({
+        child: overlay,
+        sensitive,
+        tooltip_text: tooltipText,
+        css_classes: ['flat'],
+    });
+    toggle.connect('toggled', () => {
+        checkIcon.visible = toggle.active;
+        onToggled?.(toggle.active);
+    });
+    return toggle;
+}
+
 function createInteractiveThumbnail({
     filePath,
     width,
@@ -431,6 +522,9 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
     let installedThumbCancellable = null;
     const packThumbCancellable = new Gio.Cancellable();
     const thumbnailLoader = new ThumbnailLoader();
+    const httpSession = new Soup.Session();
+    const remoteThumbCache = new Map();
+    let remoteBrowseCancellable = null;
     const packRows = [];
 
     const stopPulse = () => {
@@ -637,49 +731,32 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
                 halign: Gtk.Align.CENTER,
             });
             if (selecting) {
-                const overlay = new Gtk.Overlay({
-                    width_request: GRID_THUMB_WIDTH,
-                    height_request: GRID_THUMB_HEIGHT,
-                    halign: Gtk.Align.CENTER,
-                    valign: Gtk.Align.CENTER,
-                });
-                overlay.set_child(createUniformThumbnail(
-                    item.path,
-                    GRID_THUMB_WIDTH,
-                    GRID_THUMB_HEIGHT,
-                    thumbnailLoader,
-                    installedThumbCancellable
-                ));
-                const checkIcon = new Gtk.Image({
-                    icon_name: 'object-select-symbolic',
-                    pixel_size: 14,
-                    halign: Gtk.Align.END,
-                    valign: Gtk.Align.END,
-                    margin_bottom: 6,
-                    margin_end: 6,
-                    visible: false,
-                    css_classes: ['osd', 'circular'],
-                });
-                overlay.add_overlay(checkIcon);
-                const toggle = new Gtk.ToggleButton({
-                    child: overlay,
-                    sensitive: item.isUserScope,
-                    tooltip_text: item.isUserScope
-                        ? item.name
-                        : _('System wallpapers cannot be removed'),
-                    css_classes: ['flat'],
-                });
-                if (item.isUserScope) {
-                    toggle.connect('toggled', () => {
-                        if (toggle.active)
-                            selectedToRemove.add(item.path);
-                        else
-                            selectedToRemove.delete(item.path);
-                        checkIcon.visible = toggle.active;
-                        syncRemoveActions();
-                    });
+                const toggle = createSelectableThumbnail(
+                    createUniformThumbnail(
+                        item.path,
+                        GRID_THUMB_WIDTH,
+                        GRID_THUMB_HEIGHT,
+                        thumbnailLoader,
+                        installedThumbCancellable
+                    ),
+                    {
+                        width: GRID_THUMB_WIDTH,
+                        height: GRID_THUMB_HEIGHT,
+                        sensitive: item.isUserScope,
+                        tooltipText: item.isUserScope
+                            ? item.name
+                            : _('System wallpapers cannot be removed'),
+                        onToggled: active => {
+                            if (active)
+                                selectedToRemove.add(item.path);
+                            else
+                                selectedToRemove.delete(item.path);
+                            syncRemoveActions();
+                        },
+                    }
+                );
+                if (item.isUserScope)
                     removableToggles.push(toggle);
-                }
                 tile.append(toggle);
             } else {
                 tile.append(createInteractiveThumbnail({
@@ -872,7 +949,7 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
 
     const runInstall = pack => runInstaller([pack.id], pack.name);
 
-    const importWallpaperFiles = (sourcePaths, subFolder = 'custom') => {
+    const importWallpaperFiles = async (sourcePaths, subFolder = 'custom') => {
         if (!sourcePaths.length) {
             window.add_toast(new Adw.Toast({
                 title: _('No supported image files found'),
@@ -885,6 +962,23 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         if (!destDir.query_exists(null))
             destDir.make_directory_with_parents(null);
 
+        const copyFileAsync = (srcFile, destFile) => new Promise((resolve, reject) => {
+            srcFile.copy_async(
+                destFile,
+                Gio.FileCopyFlags.OVERWRITE,
+                GLib.PRIORITY_DEFAULT,
+                null,
+                null,
+                (source, res) => {
+                    try {
+                        resolve(source.copy_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
+        });
+
         let copied = 0;
         for (const srcPath of sourcePaths) {
             const srcFile = Gio.File.new_for_path(srcPath);
@@ -893,7 +987,7 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
                 continue;
             const destFile = destDir.get_child(basename);
             try {
-                srcFile.copy(destFile, Gio.FileCopyFlags.OVERWRITE, null, null);
+                await copyFileAsync(srcFile, destFile);
                 copied++;
             } catch {
                 // Skip unreadable files.
@@ -1034,45 +1128,26 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         };
 
         for (const item of found) {
-            const overlay = new Gtk.Overlay({
-                width_request: GRID_THUMB_WIDTH,
-                height_request: GRID_THUMB_HEIGHT,
-                halign: Gtk.Align.CENTER,
-                valign: Gtk.Align.CENTER,
-            });
-            overlay.set_child(createUniformThumbnail(
-                item.path,
-                GRID_THUMB_WIDTH,
-                GRID_THUMB_HEIGHT,
-                thumbnailLoader,
-                pickerCancellable
-            ));
-
-            const checkIcon = new Gtk.Image({
-                icon_name: 'object-select-symbolic',
-                pixel_size: 14,
-                halign: Gtk.Align.END,
-                valign: Gtk.Align.END,
-                margin_bottom: 6,
-                margin_end: 6,
-                visible: false,
-                css_classes: ['osd', 'circular'],
-            });
-            overlay.add_overlay(checkIcon);
-
-            const toggle = new Gtk.ToggleButton({
-                child: overlay,
-                css_classes: ['flat'],
-            });
-            toggle.connect('toggled', () => {
-                const active = toggle.active;
-                if (active)
-                    selected.add(item.path);
-                else
-                    selected.delete(item.path);
-                checkIcon.visible = active;
-                syncPickerActions();
-            });
+            const toggle = createSelectableThumbnail(
+                createUniformThumbnail(
+                    item.path,
+                    GRID_THUMB_WIDTH,
+                    GRID_THUMB_HEIGHT,
+                    thumbnailLoader,
+                    pickerCancellable
+                ),
+                {
+                    width: GRID_THUMB_WIDTH,
+                    height: GRID_THUMB_HEIGHT,
+                    onToggled: active => {
+                        if (active)
+                            selected.add(item.path);
+                        else
+                            selected.delete(item.path);
+                        syncPickerActions();
+                    },
+                }
+            );
             itemToggles.push(toggle);
 
             const tile = new Gtk.Box({
@@ -1104,16 +1179,302 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
             child: pickerToolbar,
         });
 
-        saveButton.connect('clicked', () => {
-            importWallpaperFiles([...selected], collectionName);
+        let saving = false;
+        saveButton.connect('clicked', async () => {
+            saving = true;
+            saveButton.sensitive = false;
             pickerCancellable.cancel();
-            cleanupStaging();
             pickerToolbar.get_ancestor(Adw.NavigationView)?.pop();
+            try {
+                await importWallpaperFiles([...selected], collectionName);
+            } finally {
+                cleanupStaging();
+            }
         });
 
         pickerSubpage.connect('hidden', () => {
             pickerCancellable.cancel();
-            cleanupStaging();
+            if (!saving)
+                cleanupStaging();
+        });
+
+        if (window._preferencesLayout)
+            window._preferencesLayout.pushSubpage(pickerSubpage);
+        else
+            window.push_subpage(pickerSubpage);
+    };
+
+    const createRemoteThumbnail = (rawUrl, width, height, cancellable) => {
+        const area = new Gtk.DrawingArea({
+            width_request: width,
+            height_request: height,
+            hexpand: false,
+            vexpand: false,
+            halign: Gtk.Align.CENTER,
+            valign: Gtk.Align.CENTER,
+        });
+        let pixbuf = remoteThumbCache.get(rawUrl) ?? null;
+        let alive = true;
+        area.connect('destroy', () => {
+            alive = false;
+        });
+        area.set_draw_func((_widget, cr, w, h) => {
+            roundedClip(cr, w, h, THUMB_RADIUS);
+            if (pixbuf) {
+                const dx = Math.round((w - pixbuf.get_width()) / 2);
+                const dy = Math.round((h - pixbuf.get_height()) / 2);
+                Gdk.cairo_set_source_pixbuf(cr, pixbuf, dx, dy);
+                cr.paint();
+            } else {
+                cr.setSourceRGBA(0.5, 0.5, 0.5, 0.14);
+                cr.paint();
+            }
+        });
+        if (!pixbuf) {
+            const msg = Soup.Message.new('GET', rawUrl);
+            msg.request_headers.append('User-Agent', 'Simple-Taskbar');
+            httpSession.send_async(msg, GLib.PRIORITY_DEFAULT, cancellable, (_src, res) => {
+                let stream = null;
+                try {
+                    stream = httpSession.send_finish(res);
+                    if (msg.status_code < 200 || msg.status_code >= 300) {
+                        stream?.close(null);
+                        return;
+                    }
+                } catch {
+                    return;
+                }
+                GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
+                    stream,
+                    width * 2,
+                    height * 2,
+                    true,
+                    cancellable,
+                    (_pixSrc, pixRes) => {
+                        let scaled = null;
+                        try {
+                            const raw = GdkPixbuf.Pixbuf.new_from_stream_finish(pixRes);
+                            const scale = Math.max(width / raw.get_width(), height / raw.get_height());
+                            const scaledW = Math.max(1, Math.round(raw.get_width() * scale));
+                            const scaledH = Math.max(1, Math.round(raw.get_height() * scale));
+                            scaled = raw.scale_simple(scaledW, scaledH, GdkPixbuf.InterpType.BILINEAR);
+                            if (scaled)
+                                remoteThumbCache.set(rawUrl, scaled);
+                        } catch {
+                            // Ignore decode or cancellation errors.
+                        } finally {
+                            try {
+                                stream.close(null);
+                            } catch {
+                                // Ignore close error.
+                            }
+                        }
+                        if (alive && scaled && !cancellable?.is_cancelled()) {
+                            pixbuf = scaled;
+                            area.queue_draw();
+                        }
+                    }
+                );
+            });
+        }
+        return area;
+    };
+
+    const downloadSelectedRemoteWallpapers = async (items, collectionName) => {
+        if (!items.length)
+            return;
+        const safeSub = collectionName.replace(/[^A-Za-z0-9._-]/g, '') || 'custom-repo';
+        const destDirPath = `${userBackgroundsDir()}/${safeSub}`;
+        const destDir = Gio.File.new_for_path(destDirPath);
+        if (!destDir.query_exists(null))
+            destDir.make_directory_with_parents(null);
+
+        const dlCancellable = new Gio.Cancellable();
+        activeCancellable = dlCancellable;
+        progressRow.visible = true;
+        progressBar.fraction = 0;
+        progressBar.text = _('Downloading %d selected wallpapers...').format(items.length);
+
+        let saved = 0;
+        try {
+            for (let i = 0; i < items.length; i++) {
+                if (dlCancellable.is_cancelled())
+                    break;
+                const item = items[i];
+                progressBar.text = _('Downloading %s (%d/%d)').format(item.name, i + 1, items.length);
+                progressBar.fraction = i / items.length;
+                try {
+                    const bytes = await sendSoupReadBytes(httpSession, item.rawUrl, dlCancellable);
+                    const destFile = destDir.get_child(item.name);
+                    destFile.replace_contents(
+                        bytes.get_data(),
+                        null,
+                        false,
+                        Gio.FileCreateFlags.REPLACE_DESTINATION,
+                        dlCancellable
+                    );
+                    saved++;
+                } catch (e) {
+                    if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        break;
+                }
+            }
+        } finally {
+            activeCancellable = null;
+            progressBar.fraction = 0;
+            syncPackRows();
+            syncAll({invalidateCache: true});
+        }
+
+        if (saved > 0) {
+            window.add_toast(new Adw.Toast({
+                title: saved === 1
+                    ? _('Saved 1 wallpaper to %s').format(safeSub)
+                    : _('Saved %d wallpapers to %s').format(saved, safeSub),
+            }));
+        } else if (!dlCancellable.is_cancelled()) {
+            window.add_toast(new Adw.Toast({
+                title: _('Failed to download selected wallpapers'),
+            }));
+        }
+    };
+
+    const openRemoteRepositoryPicker = (entries, collectionName) => {
+        if (!entries.length) {
+            window.add_toast(new Adw.Toast({
+                title: _('No supported image files found in repository'),
+            }));
+            return;
+        }
+
+        const pickerCancellable = new Gio.Cancellable();
+        const selected = new Map();
+        const itemToggles = [];
+        let loadedCount = 0;
+
+        const pickerFlow = new Gtk.FlowBox({
+            selection_mode: Gtk.SelectionMode.NONE,
+            homogeneous: true,
+            max_children_per_line: 3,
+            min_children_per_line: 2,
+            row_spacing: 12,
+            column_spacing: 12,
+            margin_top: 12,
+            margin_bottom: 12,
+            margin_start: 16,
+            margin_end: 16,
+            valign: Gtk.Align.START,
+        });
+        const loadMoreButton = new Gtk.Button({
+            label: _('Load More'),
+            halign: Gtk.Align.CENTER,
+            margin_bottom: 16,
+        });
+        const pickerContentBox = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 8,
+        });
+        pickerContentBox.append(pickerFlow);
+        pickerContentBox.append(loadMoreButton);
+
+        const pickerScrolled = new Gtk.ScrolledWindow({
+            child: pickerContentBox,
+            vexpand: true,
+            hexpand: true,
+        });
+
+        const pickerHeader = new Adw.HeaderBar();
+        const selectAllButton = new Gtk.Button({
+            label: _('Select All'),
+        });
+        const saveButton = new Gtk.Button({
+            label: _('Save (0)'),
+            sensitive: false,
+            css_classes: ['suggested-action'],
+        });
+        pickerHeader.pack_start(selectAllButton);
+        pickerHeader.pack_end(saveButton);
+
+        const syncPickerActions = () => {
+            const count = selected.size;
+            saveButton.label = _('Save (%d)').format(count);
+            saveButton.sensitive = count > 0;
+            selectAllButton.label = itemToggles.length > 0 && count === itemToggles.length
+                ? _('Clear')
+                : _('Select All');
+            const remaining = entries.length - loadedCount;
+            loadMoreButton.visible = remaining > 0;
+            if (remaining > 0)
+                loadMoreButton.label = _('Load More (%d remaining)').format(remaining);
+        };
+
+        const appendPage = () => {
+            const slice = entries.slice(loadedCount, loadedCount + REMOTE_PAGE_SIZE);
+            loadedCount += slice.length;
+            for (const item of slice) {
+                const toggle = createSelectableThumbnail(
+                    createRemoteThumbnail(
+                        item.rawUrl,
+                        GRID_THUMB_WIDTH,
+                        GRID_THUMB_HEIGHT,
+                        pickerCancellable
+                    ),
+                    {
+                        width: GRID_THUMB_WIDTH,
+                        height: GRID_THUMB_HEIGHT,
+                        onToggled: active => {
+                            if (active)
+                                selected.set(item.rawUrl, item);
+                            else
+                                selected.delete(item.rawUrl);
+                            syncPickerActions();
+                        },
+                    }
+                );
+                itemToggles.push(toggle);
+                const tile = new Gtk.Box({
+                    orientation: Gtk.Orientation.VERTICAL,
+                    spacing: 6,
+                    halign: Gtk.Align.CENTER,
+                });
+                tile.append(toggle);
+                tile.append(new Gtk.Label({
+                    label: item.name,
+                    ellipsize: Pango.EllipsizeMode.END,
+                    max_width_chars: 20,
+                    css_classes: ['caption', 'dim-label'],
+                }));
+                pickerFlow.append(tile);
+            }
+            syncPickerActions();
+        };
+
+        loadMoreButton.connect('clicked', appendPage);
+        selectAllButton.connect('clicked', () => {
+            const selectAll = selected.size !== itemToggles.length;
+            for (const toggle of itemToggles)
+                toggle.active = selectAll;
+        });
+
+        appendPage();
+
+        const pickerToolbar = new Adw.ToolbarView();
+        pickerToolbar.add_top_bar(pickerHeader);
+        pickerToolbar.set_content(pickerScrolled);
+        const pickerSubpage = new Adw.NavigationPage({
+            title: _('Select Wallpapers (%s)').format(collectionName),
+            child: pickerToolbar,
+        });
+
+        saveButton.connect('clicked', () => {
+            const itemsToSave = [...selected.values()];
+            pickerCancellable.cancel();
+            pickerToolbar.get_ancestor(Adw.NavigationView)?.pop();
+            downloadSelectedRemoteWallpapers(itemsToSave, collectionName);
+        });
+
+        pickerSubpage.connect('hidden', () => {
+            pickerCancellable.cancel();
         });
 
         if (window._preferencesLayout)
@@ -1125,6 +1486,47 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
     const stageAndBrowseRepository = (url, collectionName) => {
         if (activeSubprocess)
             return;
+
+        const gh = parseGitHubRepo(url);
+        if (gh) {
+            remoteBrowseCancellable?.cancel();
+            const cancellable = new Gio.Cancellable();
+            remoteBrowseCancellable = cancellable;
+            activeCancellable = cancellable;
+            progressRow.visible = true;
+            progressBar.text = _('Fetching %s image list...').format(collectionName);
+            stopPulse();
+            pulseId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+                progressBar.pulse();
+                return GLib.SOURCE_CONTINUE;
+            });
+
+            fetchGitHubImageEntries(httpSession, gh.owner, gh.repo, cancellable)
+                .then(entries => {
+                    stopPulse();
+                    if (activeCancellable === cancellable)
+                        activeCancellable = null;
+                    if (remoteBrowseCancellable === cancellable)
+                        remoteBrowseCancellable = null;
+                    syncPackRows();
+                    openRemoteRepositoryPicker(entries, collectionName);
+                })
+                .catch(e => {
+                    stopPulse();
+                    if (activeCancellable === cancellable)
+                        activeCancellable = null;
+                    if (remoteBrowseCancellable === cancellable)
+                        remoteBrowseCancellable = null;
+                    syncPackRows();
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                        window.add_toast(new Adw.Toast({
+                            title: _('Failed to load %s: %s').format(collectionName, e.message),
+                        }));
+                    }
+                });
+            return;
+        }
+
         const stagingDir = GLib.dir_make_tmp('simple-taskbar-repo-XXXXXX');
         runInstaller(['stage-repo', url, stagingDir], collectionName, {
             onSuccess: () => openRepositoryPicker(stagingDir, collectionName),
@@ -1388,6 +1790,10 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         packThumbCancellable.cancel();
         installedThumbCancellable?.cancel();
         installedThumbCancellable = null;
+        remoteBrowseCancellable?.cancel();
+        remoteBrowseCancellable = null;
+        httpSession.abort();
+        remoteThumbCache.clear();
         thumbnailLoader.destroy();
         backgroundSettings.disconnect(lightId);
         backgroundSettings.disconnect(darkId);

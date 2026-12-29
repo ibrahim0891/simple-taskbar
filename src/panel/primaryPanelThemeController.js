@@ -31,6 +31,7 @@ import {
     LIGHT_BLUR_OVERLAY_CLASS,
 } from './panelStyleClasses.js';
 import {panelPosition} from '../shared/panelPositionUtils.js';
+import {setStyleClass} from '../shared/styleUtils.js';
 import {AdaptivePanelColorController} from './adaptivePanelColorController.js';
 import {panelSurfaceStyle} from './panelBackgroundStyle.js';
 import {connectPanelAppearanceSignals} from './panelSettingsSignals.js';
@@ -159,33 +160,18 @@ export class PrimaryPanelThemeController {
     }
 
     applyTheme() {
-        const light = this._usesLightTheme();
-        const wantLight = Boolean(light);
-        if (Main.panel.has_style_class_name('simple-taskbar-theme-light') !== wantLight) {
-            if (wantLight)
-                Main.panel.add_style_class_name('simple-taskbar-theme-light');
-            else
-                Main.panel.remove_style_class_name('simple-taskbar-theme-light');
+        const wantLight = Boolean(this._usesLightTheme());
+        this._applyingTransparency = true;
+        try {
+            setStyleClass(Main.panel, 'simple-taskbar-theme-light', wantLight);
+            setStyleClass(Main.panel, 'simple-taskbar-theme-dark', !wantLight);
+            setStyleClass(Main.panel, XP_PANEL_CLASS, this._settings.get_boolean('windows-xp-theme-enabled'));
+            setStyleClass(Main.panel, WINDOWS_10_PANEL_CLASS, this._settings.get_boolean('windows-10-theme-enabled'));
+            setStyleClass(Main.panel, SUBTLE_SCREEN_INDICATORS_CLASS, this._settings.get_boolean('subtle-screen-indicators'));
+            this.syncBorder();
+        } finally {
+            this._applyingTransparency = false;
         }
-        if (Main.panel.has_style_class_name('simple-taskbar-theme-dark') === wantLight) {
-            if (wantLight)
-                Main.panel.remove_style_class_name('simple-taskbar-theme-dark');
-            else
-                Main.panel.add_style_class_name('simple-taskbar-theme-dark');
-        }
-        if (this._settings.get_boolean('windows-xp-theme-enabled'))
-            Main.panel.add_style_class_name(XP_PANEL_CLASS);
-        else
-            Main.panel.remove_style_class_name(XP_PANEL_CLASS);
-        if (this._settings.get_boolean('windows-10-theme-enabled'))
-            Main.panel.add_style_class_name(WINDOWS_10_PANEL_CLASS);
-        else
-            Main.panel.remove_style_class_name(WINDOWS_10_PANEL_CLASS);
-        if (this._settings.get_boolean('subtle-screen-indicators'))
-            Main.panel.add_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
-        else
-            Main.panel.remove_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
-        this.syncBorder();
         this.applyTransparency();
     }
 

@@ -4302,3 +4302,39 @@ StEntry.simple-taskbar-windows-start-search.simple-taskbar-windows-start-search-
     background-color: rgba(255, 255, 255, 0.9);
 }
 
+#overviewGroup.simple-taskbar-overview-light {
+    background-color: #eaecf0;
+    color: #1e1e22;
+}
+
+#overviewGroup.simple-taskbar-overview-light .search-entry {
+    background-color: rgba(255, 255, 255, 0.88);
+    border-color: rgba(0, 0, 0, 0.14);
+    color: #1e1e22;
+}
+
+#overviewGroup.simple-taskbar-overview-light .search-entry:focus,
+#overviewGroup.simple-taskbar-overview-light .search-entry:hover {
+    background-color: #ffffff;
+    border-color: rgba(0, 0, 0, 0.24);
+    color: #1e1e22;
+}
+
+#overviewGroup.simple-taskbar-overview-light .search-entry StIcon,
+#overviewGroup.simple-taskbar-overview-light .search-entry .search-entry-icon {
+    color: #4b4f58;
+}
+
+#overviewGroup.simple-taskbar-overview-light .icon-grid .overview-icon,
+#overviewGroup.simple-taskbar-overview-light .list-search-result,
+#overviewGroup.simple-taskbar-overview-light .search-section-content,
+#overviewGroup.simple-taskbar-overview-light .search-provider-icon {
+    color: #1e1e22;
+}
+
+#overviewGroup.simple-taskbar-overview-light .window-caption {
+    background-color: rgba(255, 255, 255, 0.92);
+    color: #1e1e22;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
