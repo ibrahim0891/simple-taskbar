@@ -25,8 +25,8 @@ const PICTURE_URI_DARK_KEY = 'picture-uri-dark';
 const COLOR_SCHEME_KEY = 'color-scheme';
 const ROW_THUMB_WIDTH = 72;
 const ROW_THUMB_HEIGHT = 44;
-const GRID_THUMB_WIDTH = 168;
-const GRID_THUMB_HEIGHT = 104;
+const GRID_THUMB_WIDTH = 264;
+const GRID_THUMB_HEIGHT = 162;
 const THUMB_RADIUS = 8;
 const REMOTE_PAGE_SIZE = 24;
 const REMOTE_IMAGE_EXT_RE = /\.(jpe?g|png|webp)$/i;
@@ -351,6 +351,22 @@ function createUniformThumbnail(filePath, width, height, thumbnailLoader, cancel
     return box;
 }
 
+function createWallpaperGridFlowBox() {
+    return new Gtk.FlowBox({
+        selection_mode: Gtk.SelectionMode.NONE,
+        homogeneous: true,
+        max_children_per_line: 3,
+        min_children_per_line: 2,
+        row_spacing: 10,
+        column_spacing: 10,
+        margin_top: 10,
+        margin_bottom: 14,
+        margin_start: 12,
+        margin_end: 12,
+        valign: Gtk.Align.START,
+    });
+}
+
 function createSelectableThumbnail(thumbnailWidget, {
     width,
     height,
@@ -624,19 +640,7 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         css_classes: ['dim-label'],
     }));
 
-    const flowBox = new Gtk.FlowBox({
-        selection_mode: Gtk.SelectionMode.NONE,
-        homogeneous: true,
-        max_children_per_line: 3,
-        min_children_per_line: 2,
-        row_spacing: 12,
-        column_spacing: 12,
-        margin_top: 12,
-        margin_bottom: 16,
-        margin_start: 16,
-        margin_end: 16,
-        valign: Gtk.Align.START,
-    });
+    const flowBox = createWallpaperGridFlowBox();
     const scrolled = new Gtk.ScrolledWindow({
         child: flowBox,
         vexpand: true,
@@ -1087,19 +1091,7 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         const selected = new Set();
         const itemToggles = [];
 
-        const pickerFlow = new Gtk.FlowBox({
-            selection_mode: Gtk.SelectionMode.NONE,
-            homogeneous: true,
-            max_children_per_line: 3,
-            min_children_per_line: 2,
-            row_spacing: 12,
-            column_spacing: 12,
-            margin_top: 12,
-            margin_bottom: 16,
-            margin_start: 16,
-            margin_end: 16,
-            valign: Gtk.Align.START,
-        });
+        const pickerFlow = createWallpaperGridFlowBox();
         const pickerScrolled = new Gtk.ScrolledWindow({
             child: pickerFlow,
             vexpand: true,
@@ -1347,24 +1339,16 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
             return;
         }
 
+        const safeSub = collectionName.replace(/[^A-Za-z0-9._-]/g, '') || 'custom-repo';
+        const initialLight = backgroundSettings.get_string(PICTURE_URI_KEY);
+        const initialDark = backgroundSettings.get_string(PICTURE_URI_DARK_KEY);
         const pickerCancellable = new Gio.Cancellable();
         const selected = new Map();
-        const itemToggles = [];
+        let itemToggles = [];
         let loadedCount = 0;
+        let activeRemoteUrl = null;
 
-        const pickerFlow = new Gtk.FlowBox({
-            selection_mode: Gtk.SelectionMode.NONE,
-            homogeneous: true,
-            max_children_per_line: 3,
-            min_children_per_line: 2,
-            row_spacing: 12,
-            column_spacing: 12,
-            margin_top: 12,
-            margin_bottom: 12,
-            margin_start: 16,
-            margin_end: 16,
-            valign: Gtk.Align.START,
-        });
+        const pickerFlow = createWallpaperGridFlowBox();
         const loadMoreButton = new Gtk.Button({
             label: _('Load More'),
             halign: Gtk.Align.CENTER,
@@ -1384,18 +1368,35 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         });
 
         const pickerHeader = new Adw.HeaderBar();
+        const selectModeButton = new Gtk.ToggleButton({
+            icon_name: 'object-select-symbolic',
+            tooltip_text: _('Select Multiple Wallpapers to Save'),
+        });
         const selectAllButton = new Gtk.Button({
             label: _('Select All'),
+            visible: false,
+        });
+        const revertButton = new Gtk.Button({
+            icon_name: 'edit-undo-symbolic',
+            label: _('Revert'),
+            tooltip_text: _('Revert to Previous Wallpaper'),
+            sensitive: false,
         });
         const saveButton = new Gtk.Button({
             label: _('Save (0)'),
+            visible: false,
             sensitive: false,
             css_classes: ['suggested-action'],
         });
+        pickerHeader.pack_start(selectModeButton);
         pickerHeader.pack_start(selectAllButton);
         pickerHeader.pack_end(saveButton);
+        pickerHeader.pack_end(revertButton);
 
         const syncPickerActions = () => {
+            const selecting = selectModeButton.active;
+            selectAllButton.visible = selecting;
+            saveButton.visible = selecting;
             const count = selected.size;
             saveButton.label = _('Save (%d)').format(count);
             saveButton.sensitive = count > 0;
@@ -1408,18 +1409,60 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
                 loadMoreButton.label = _('Load More (%d remaining)').format(remaining);
         };
 
-        const appendPage = () => {
-            const slice = entries.slice(loadedCount, loadedCount + REMOTE_PAGE_SIZE);
-            loadedCount += slice.length;
-            for (const item of slice) {
-                const toggle = createSelectableThumbnail(
-                    createRemoteThumbnail(
-                        item.rawUrl,
-                        GRID_THUMB_WIDTH,
-                        GRID_THUMB_HEIGHT,
+        const applyRemoteWallpaper = async item => {
+            const destDirPath = `${userBackgroundsDir()}/${safeSub}`;
+            const destDir = Gio.File.new_for_path(destDirPath);
+            if (!destDir.query_exists(null))
+                destDir.make_directory_with_parents(null);
+            const destFile = destDir.get_child(item.name);
+
+            try {
+                if (!destFile.query_exists(null)) {
+                    const bytes = await sendSoupReadBytes(httpSession, item.rawUrl, pickerCancellable);
+                    destFile.replace_contents(
+                        bytes.get_data(),
+                        null,
+                        false,
+                        Gio.FileCreateFlags.REPLACE_DESTINATION,
                         pickerCancellable
-                    ),
-                    {
+                    );
+                }
+                const uri = destFile.get_uri();
+                backgroundSettings.set_string(PICTURE_URI_KEY, uri);
+                backgroundSettings.set_string(PICTURE_URI_DARK_KEY, uri);
+                activeRemoteUrl = item.rawUrl;
+                revertButton.sensitive = true;
+                syncAll({invalidateCache: true});
+                window.add_toast(new Adw.Toast({
+                    title: _('Applied wallpaper %s').format(item.name),
+                }));
+            } catch (e) {
+                if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                    window.add_toast(new Adw.Toast({
+                        title: _('Failed to apply %s: %s').format(item.name, e.message),
+                    }));
+                }
+            }
+        };
+
+        const renderVisibleEntries = () => {
+            let child;
+            while ((child = pickerFlow.get_first_child()) !== null)
+                pickerFlow.remove(child);
+            itemToggles = [];
+
+            const selecting = selectModeButton.active;
+            const visibleSlice = entries.slice(0, loadedCount);
+            for (const item of visibleSlice) {
+                const thumb = createRemoteThumbnail(
+                    item.rawUrl,
+                    GRID_THUMB_WIDTH,
+                    GRID_THUMB_HEIGHT,
+                    pickerCancellable
+                );
+                let control;
+                if (selecting) {
+                    const toggle = createSelectableThumbnail(thumb, {
                         width: GRID_THUMB_WIDTH,
                         height: GRID_THUMB_HEIGHT,
                         onToggled: active => {
@@ -1429,31 +1472,79 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
                                 selected.delete(item.rawUrl);
                             syncPickerActions();
                         },
+                    });
+                    if (selected.has(item.rawUrl))
+                        toggle.active = true;
+                    itemToggles.push(toggle);
+                    control = toggle;
+                } else {
+                    const overlay = new Gtk.Overlay({
+                        width_request: GRID_THUMB_WIDTH,
+                        height_request: GRID_THUMB_HEIGHT,
+                        halign: Gtk.Align.CENTER,
+                        valign: Gtk.Align.CENTER,
+                    });
+                    const clickBtn = new Gtk.Button({
+                        child: thumb,
+                        tooltip_text: _('Click to apply %s').format(item.name),
+                        css_classes: ['flat'],
+                    });
+                    clickBtn.connect('clicked', () => applyRemoteWallpaper(item));
+                    overlay.set_child(clickBtn);
+                    if (activeRemoteUrl === item.rawUrl) {
+                        overlay.add_overlay(new Gtk.Image({
+                            icon_name: 'object-select-symbolic',
+                            pixel_size: 14,
+                            halign: Gtk.Align.END,
+                            valign: Gtk.Align.END,
+                            margin_bottom: 6,
+                            margin_end: 6,
+                            css_classes: ['osd', 'circular'],
+                        }));
                     }
-                );
-                itemToggles.push(toggle);
+                    control = overlay;
+                }
+
                 const tile = new Gtk.Box({
                     orientation: Gtk.Orientation.VERTICAL,
                     spacing: 6,
                     halign: Gtk.Align.CENTER,
                 });
-                tile.append(toggle);
+                tile.append(control);
                 tile.append(new Gtk.Label({
                     label: item.name,
                     ellipsize: Pango.EllipsizeMode.END,
-                    max_width_chars: 20,
-                    css_classes: ['caption', 'dim-label'],
+                    max_width_chars: 24,
+                    css_classes: activeRemoteUrl === item.rawUrl
+                        ? ['caption', 'accent']
+                        : ['caption', 'dim-label'],
                 }));
                 pickerFlow.append(tile);
             }
             syncPickerActions();
         };
 
+        const appendPage = () => {
+            loadedCount = Math.min(entries.length, loadedCount + REMOTE_PAGE_SIZE);
+            renderVisibleEntries();
+        };
+
+        selectModeButton.connect('toggled', renderVisibleEntries);
         loadMoreButton.connect('clicked', appendPage);
         selectAllButton.connect('clicked', () => {
             const selectAll = selected.size !== itemToggles.length;
             for (const toggle of itemToggles)
                 toggle.active = selectAll;
+        });
+        revertButton.connect('clicked', () => {
+            backgroundSettings.set_string(PICTURE_URI_KEY, initialLight);
+            backgroundSettings.set_string(PICTURE_URI_DARK_KEY, initialDark);
+            activeRemoteUrl = null;
+            revertButton.sensitive = false;
+            renderVisibleEntries();
+            window.add_toast(new Adw.Toast({
+                title: _('Reverted to previous wallpaper'),
+            }));
         });
 
         appendPage();
@@ -1462,7 +1553,7 @@ export function addWallpapersGroup({window, page, settings, extensionPath}) {
         pickerToolbar.add_top_bar(pickerHeader);
         pickerToolbar.set_content(pickerScrolled);
         const pickerSubpage = new Adw.NavigationPage({
-            title: _('Select Wallpapers (%s)').format(collectionName),
+            title: _('Online Gallery (%s)').format(collectionName),
             child: pickerToolbar,
         });
 
