@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sultech
 
 import Cogl from 'gi://Cogl';
+import Shell from 'gi://Shell';
 
 import {preservePanelBlurRadiusStyle, syncPanelBlurCornerRadius} from '../integration/blurMyShellRuntime.js';
 import {
@@ -10,6 +11,10 @@ import {
 } from './adaptivePanelColorController.js';
 import {panelPosition} from '../shared/panelPositionUtils.js';
 import {DEFAULT_PANEL_BACKGROUND} from '../shared/styleUtils.js';
+import {
+    WINDOWS_10_BLUR_RADIUS,
+    WINDOWS_10_DARK_PANEL_RGB,
+} from '../shared/windows10Theme.js';
 import {syncPanelBlurClasses} from './panelStyleClasses.js';
 import {dynamicTransparencyStyle, panelTransparencyOpacity} from './dynamicTransparency.js';
 
@@ -18,6 +23,7 @@ const LIGHT_BORDER_COLOR = '0, 0, 0';
 const BORDER_OPACITY = 0.20;
 const BORDER_WIDTHS = [1, 2];
 const PIXEL_EPSILON = 0.001;
+const WINDOWS_10_BLUR_EFFECT_NAME = 'simple-taskbar-windows-10-blur';
 
 function colorComponents(value) {
     const [, color] = Cogl.Color.from_string(value);
@@ -25,8 +31,12 @@ function colorComponents(value) {
 }
 
 function panelBackgroundColor(settings, light) {
-    if (!settings.get_boolean('custom-panel-color-enabled'))
+    if (!settings.get_boolean('custom-panel-color-enabled')) {
+        if (!light && settings.get_boolean('windows-10-theme-enabled'))
+            return WINDOWS_10_DARK_PANEL_RGB;
+
         return DEFAULT_PANEL_BACKGROUND[light ? 'light' : 'dark'].join(', ');
+    }
 
     return colorComponents(settings.get_string('custom-panel-color'));
 }
@@ -127,6 +137,30 @@ export function dynamicPanelBackgroundStyle(settings, {
         dynamicOpacity, transitionDuration, borderWidth);
 }
 
+export function syncWindows10BlurEffect(actor, enabled) {
+    if (!actor)
+        return;
+
+    const existing = actor.get_effect(WINDOWS_10_BLUR_EFFECT_NAME);
+    if (!enabled) {
+        if (existing)
+            actor.remove_effect(existing);
+        return;
+    }
+
+    if (existing)
+        return;
+
+    actor.add_effect_with_name(
+        WINDOWS_10_BLUR_EFFECT_NAME,
+        new Shell.BlurEffect({
+            mode: Shell.BlurMode.BACKGROUND,
+            radius: WINDOWS_10_BLUR_RADIUS,
+            brightness: 1.0,
+        })
+    );
+}
+
 export function panelSurfaceStyle(actor, settings, {
     monitor,
     getGeometry,
@@ -141,6 +175,12 @@ export function panelSurfaceStyle(actor, settings, {
 }) {
     syncPanelBlurClasses(actor, blurActive, light);
     syncAdaptiveForegroundClass(actor, blurActive ? null : adaptiveState);
+    const windows10Blur = !blurActive &&
+        !adaptiveState &&
+        settings.get_boolean('windows-10-theme-enabled') &&
+        (settings.get_boolean('transparency-enabled') ||
+            settings.get_boolean('transparency-on-unmaximized'));
+    syncWindows10BlurEffect(actor, windows10Blur);
     if (floating)
         syncPanelBlurCornerRadius(actor, radius);
     if (blurActive) {

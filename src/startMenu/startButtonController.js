@@ -291,10 +291,23 @@ export class StartButtonController {
         const windowsXpTheme = this._settings.get_boolean(
             'windows-xp-theme-enabled'
         );
+        const windows10Theme = this._settings.get_boolean(
+            'windows-10-theme-enabled'
+        );
         const metrics = computeTaskbarIconButtonMetrics(this._settings, iconSize, {
             windowsXpTheme,
             fixedWidth: this._windowsXpStartButton.width,
         });
+        if (windows10Theme) {
+            const win10Extent = metrics.highlightWidth + padding * 2;
+            if (metrics.vertical) {
+                metrics.highlightHeight = Math.max(metrics.highlightHeight, win10Extent);
+                metrics.width = metrics.highlightHeight;
+            } else {
+                metrics.highlightWidth = win10Extent;
+                metrics.width = win10Extent;
+            }
+        }
         const {vertical, visualPanelHeight, width} = metrics;
         this._highlightRenderScale = metrics.highlightRenderScale;
         layoutTaskbarButtonHighlight(this._highlightHost, this._hover, this._classicHover, metrics);
@@ -304,11 +317,11 @@ export class StartButtonController {
         this._icon.translation_x = metrics.iconOffsetX;
         this._icon.translation_y = metrics.iconOffsetY;
         const startButtonPosition = panelStartButtonPosition(this._settings);
-        const leadingPadding = (!windowsXpTheme &&
+        const leadingPadding = (!windowsXpTheme && !windows10Theme &&
             startButtonPosition === 'left'
             ? padding
             : 0) + (this._edgePaddingSide === (vertical ? 'top' : 'left') ? this._edgePadding : 0);
-        const trailingPadding = (!windowsXpTheme &&
+        const trailingPadding = (!windowsXpTheme && !windows10Theme &&
             startButtonPosition === 'right'
             ? padding
             : 0) + (this._edgePaddingSide === (vertical ? 'bottom' : 'right') ? this._edgePadding : 0);

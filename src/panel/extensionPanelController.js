@@ -17,7 +17,7 @@ import {
     panelBlurIsActive,
 } from '../integration/blurMyShellRuntime.js';
 import {AdaptivePanelColorController} from './adaptivePanelColorController.js';
-import {panelSurfaceStyle} from './panelBackgroundStyle.js';
+import {panelSurfaceStyle, syncWindows10BlurEffect} from './panelBackgroundStyle.js';
 import {
     BLUR_MY_SHELL_PANEL_CLASSES,
     actorStyleClasses,
@@ -377,6 +377,7 @@ export class ExtensionPanelController {
     destroy() {
         this._adaptiveColorController?.destroy();
         this._adaptiveColorController = null;
+        syncWindows10BlurEffect(this.actor, false);
         this._core.taskbarController.disableHoverAnimations();
         if (this._themeSyncLaterId) {
             global.compositor.get_laters().remove(this._themeSyncLaterId);

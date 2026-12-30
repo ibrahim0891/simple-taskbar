@@ -86,6 +86,20 @@ export class PanelSearchBarController {
         this._rowButtons = new Map();
         this._filterButtons = new Map();
 
+        const win10IconsDir = Gio.File.new_for_uri(import.meta.url)
+            .get_parent()
+            .get_parent()
+            .get_parent()
+            .get_child('icons')
+            .get_child('taskbar')
+            .get_child('win10');
+        this._win10SearchDarkGIcon = new Gio.FileIcon({
+            file: win10IconsDir.get_child('search-dark.svg'),
+        });
+        this._win10SearchLightGIcon = new Gio.FileIcon({
+            file: win10IconsDir.get_child('search-light.svg'),
+        });
+
         this._pillContent = new St.BoxLayout({
             style_class: 'simple-taskbar-win11-search-pill-content',
             x_expand: true,
@@ -103,8 +117,26 @@ export class PanelSearchBarController {
             text: _('Search'),
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._taskbarEntry = new St.Entry({
+            style_class: 'simple-taskbar-win10-taskbar-entry',
+            hint_text: _('Type here to search'),
+            can_focus: true,
+            track_hover: true,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._wireSearchEntry(this._taskbarEntry);
+        this._taskbarEntry.clutter_text.connect('button-press-event', () => {
+            if (!this._menu?.isOpen) {
+                this.open();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
         this._pillContent.add_child(this._pillIcon);
         this._pillContent.add_child(this._pillLabel);
+        this._pillContent.add_child(this._taskbarEntry);
 
         this.actor = new St.Button({
             style_class: 'simple-taskbar-win11-search-pill',
@@ -183,10 +215,21 @@ export class PanelSearchBarController {
         if (win10) {
             this.actor.add_style_class_name('simple-taskbar-win10-search-box');
             this._menu?.actor.add_style_class_name('simple-taskbar-win10-layout');
+            this.actor.y_align = Clutter.ActorAlign.FILL;
+            this.actor.y_expand = true;
+            this._pillIcon.icon_size = 18;
         } else {
             this.actor.remove_style_class_name('simple-taskbar-win10-search-box');
             this._menu?.actor.remove_style_class_name('simple-taskbar-win10-layout');
+            this.actor.y_align = Clutter.ActorAlign.CENTER;
+            this.actor.y_expand = false;
+            this._pillIcon.icon_size = 15;
         }
+        this._pillLabel.visible = !win10;
+        this._taskbarEntry.visible = win10;
+        if (this._entry)
+            this._entry.visible = !win10;
+        this.syncTheme();
 
         if (!visible)
             this.close(false);
@@ -197,6 +240,18 @@ export class PanelSearchBarController {
             return;
 
         const panelLight = panelUsesLightTheme(this._settings);
+        const win10 = this._settings.get_boolean('windows-10-theme-enabled');
+        if (this._pillIcon) {
+            if (win10) {
+                this._pillIcon.icon_name = null;
+                this._pillIcon.gicon = panelLight
+                    ? this._win10SearchLightGIcon
+                    : this._win10SearchDarkGIcon;
+            } else {
+                this._pillIcon.gicon = null;
+                this._pillIcon.icon_name = 'system-search-symbolic';
+            }
+        }
         if (panelLight) {
             this.actor.add_style_class_name('simple-taskbar-win11-search-pill-light');
             this.actor.remove_style_class_name('simple-taskbar-win11-search-pill-dark');
@@ -223,6 +278,50 @@ export class PanelSearchBarController {
                 ? 'color: #f6f6f6;'
                 : null;
         this._entry?.set_style(entryStyle);
+        this._taskbarEntry?.set_style(
+            panelLight ? 'color: #18191b;' : 'color: #f4f4f4;'
+        );
+    }
+
+    _activeEntry() {
+        return this._settings?.get_boolean('windows-10-theme-enabled')
+            ? this._taskbarEntry
+            : this._entry;
+    }
+
+    _wireSearchEntry(entry, clearIcon = null) {
+        ShellEntry.addContextMenu(entry);
+        entry.clutter_text.connect('text-changed', () => {
+            const text = entry.get_text();
+            if (clearIcon)
+                entry.set_secondary_icon(text ? clearIcon : null);
+            if (entry === this._activeEntry())
+                this._onQueryChanged(text);
+        });
+        if (clearIcon) {
+            entry.connect('secondary-icon-clicked', () => {
+                entry.set_text('');
+                entry.grab_key_focus();
+            });
+        }
+        entry.clutter_text.connect('activate', () => {
+            if (this._firstLocalResult) {
+                this._activateLocalResult(this._firstLocalResult);
+                return;
+            }
+            const query = entry.get_text().trim();
+            if (query) {
+                this.close();
+                openGoogleSearch(query);
+            }
+        });
+        entry.connect('key-press-event', (_actor, event) => {
+            if (event.get_key_symbol() === Clutter.KEY_Escape) {
+                this.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
     }
 
     toggle() {
@@ -233,7 +332,8 @@ export class PanelSearchBarController {
     }
 
     open() {
-        this._entry.set_text('');
+        const entry = this._activeEntry();
+        entry.set_text('');
         this._activeFilter = 'all';
         this._syncFilterButtons();
         this._showIdleView();
@@ -243,7 +343,7 @@ export class PanelSearchBarController {
         openPopupMenu(this._menu);
         this._syncPositionSource();
         if (this._menu.isOpen)
-            this._entry.grab_key_focus();
+            entry.grab_key_focus();
     }
 
     _syncPositionSource() {
@@ -300,6 +400,7 @@ export class PanelSearchBarController {
         this.actor = null;
         this._root = null;
         this._entry = null;
+        this._taskbarEntry = null;
         this._filterBar = null;
         this._filterScroll = null;
         this._body = null;
@@ -328,6 +429,10 @@ export class PanelSearchBarController {
             'simple-taskbar-windows-start-menu simple-taskbar-win11-search-panel'
         );
         this._menu.actor.hide();
+        this._menu.connect('open-state-changed', (_menu, isOpen) => {
+            if (!isOpen)
+                this._taskbarEntry?.set_text('');
+        });
         Main.uiGroup.add_child(this._menu.actor);
         this._menuManager = new PopupMenu.PopupMenuManager(this.actor);
         this._menuManager.addMenu(this._menu);
@@ -350,7 +455,6 @@ export class PanelSearchBarController {
             track_hover: true,
             x_expand: true,
         });
-        ShellEntry.addContextMenu(this._entry);
         this._entry.set_primary_icon(new St.Icon({
             icon_name: 'system-search-symbolic',
             style_class: 'simple-taskbar-windows-start-search-icon',
@@ -359,33 +463,7 @@ export class PanelSearchBarController {
             icon_name: 'edit-clear-symbolic',
             style_class: 'simple-taskbar-windows-start-search-icon',
         });
-        this._entry.clutter_text.connect('text-changed', () => {
-            const text = this._entry.get_text();
-            this._entry.set_secondary_icon(text ? clearIcon : null);
-            this._onQueryChanged(text);
-        });
-        this._entry.connect('secondary-icon-clicked', () => {
-            this._entry.set_text('');
-            this._entry.grab_key_focus();
-        });
-        this._entry.clutter_text.connect('activate', () => {
-            if (this._firstLocalResult) {
-                this._activateLocalResult(this._firstLocalResult);
-                return;
-            }
-            const query = this._entry.get_text().trim();
-            if (query) {
-                this.close();
-                openGoogleSearch(query);
-            }
-        });
-        this._entry.connect('key-press-event', (_actor, event) => {
-            if (event.get_key_symbol() === Clutter.KEY_Escape) {
-                this.close();
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
+        this._wireSearchEntry(this._entry, clearIcon);
         this._root.add_child(this._entry);
 
         this._filterBar = new St.BoxLayout({

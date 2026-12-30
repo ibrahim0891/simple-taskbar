@@ -33,7 +33,7 @@ import {
 import {panelPosition} from '../shared/panelPositionUtils.js';
 import {setStyleClass} from '../shared/styleUtils.js';
 import {AdaptivePanelColorController} from './adaptivePanelColorController.js';
-import {panelSurfaceStyle} from './panelBackgroundStyle.js';
+import {panelSurfaceStyle, syncWindows10BlurEffect} from './panelBackgroundStyle.js';
 import {connectPanelAppearanceSignals} from './panelSettingsSignals.js';
 import {taskbarGeometryEnabled} from '../shared/panelModeSettings.js';
 import {floatingPanelCornerRadius} from './panelGeometry.js';
@@ -241,6 +241,7 @@ export class PrimaryPanelThemeController {
         Main.panel.remove_style_class_name(SUBTLE_SCREEN_INDICATORS_CLASS);
         Main.panel.remove_style_class_name('simple-taskbar-adaptive-dark-fg');
         Main.panel.remove_style_class_name('simple-taskbar-adaptive-light-fg');
+        syncWindows10BlurEffect(Main.panel, false);
         Main.panel.set_style(this._oldPanelStyle);
     }
 

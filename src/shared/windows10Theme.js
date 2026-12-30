@@ -16,12 +16,16 @@ import {
 
 export const WINDOWS_10_PANEL_HEIGHT = 44;
 export const WINDOWS_10_ICON_SIZE = 24;
-export const WINDOWS_10_ICON_SPACING = 1;
-export const WINDOWS_10_ICON_EDGE_PADDING = 5;
+export const WINDOWS_10_ICON_SPACING = 0;
+export const WINDOWS_10_ICON_EDGE_PADDING = 8;
 export const WINDOWS_10_ALIGNMENT = 'left';
-export const WINDOWS_10_BUTTON_LENGTH = 48;
+export const WINDOWS_10_BUTTON_LENGTH = WINDOWS_10_PANEL_HEIGHT;
+export const WINDOWS_10_START_BUTTON_PADDING = 6;
 export const WINDOWS_10_INDICATOR_SIZE = 2;
 export const WINDOWS_10_UNFOCUSED_INDICATOR_INSET = 4;
+export const WINDOWS_10_DARK_PANEL_RGB = '0, 0, 0';
+export const WINDOWS_10_TRANSPARENCY_LEVEL = 26;
+export const WINDOWS_10_BLUR_RADIUS = 6;
 
 const LOCKED_SETTINGS = [
     ['taskbar-highlight-style', 's', TASKBAR_HIGHLIGHT_STYLE.CLASSIC],
@@ -30,6 +34,7 @@ const LOCKED_SETTINGS = [
     [HIGHLIGHT_SIZE_SETTINGS.size, 'i', MAX_HIGHLIGHT_SIZE],
     [HIGHLIGHT_LENGTH_SETTINGS.enabled, 'b', true],
     [HIGHLIGHT_LENGTH_SETTINGS.size, 'i', WINDOWS_10_BUTTON_LENGTH],
+    ['running-indicator-position', 's', 'bottom'],
     ['running-indicator-style', 's', 'metro'],
     ['running-indicator-size', 'i', WINDOWS_10_INDICATOR_SIZE],
     ['running-indicator-full-length', 'b', true],
@@ -58,6 +63,7 @@ export function applyWindows10ThemeSettings(settings) {
 }
 
 export function applyWindows10ThemeDefaults(settings) {
+    setString(settings, 'panel-position', 'bottom');
     setInteger(settings, 'icon-edge-padding', WINDOWS_10_ICON_EDGE_PADDING);
     setInteger(settings, 'icon-size', WINDOWS_10_ICON_SIZE);
     setInteger(settings, 'panel-height', WINDOWS_10_PANEL_HEIGHT);
@@ -65,8 +71,12 @@ export function applyWindows10ThemeDefaults(settings) {
     setString(settings, 'app-alignment', WINDOWS_10_ALIGNMENT);
     setString(settings, 'start-button-position', WINDOWS_10_ALIGNMENT);
     setString(settings, 'start-button-custom-icon', 'builtin:ten');
-    setInteger(settings, 'start-button-padding', 0);
-    setBoolean(settings, 'transparency-enabled', false);
+    setInteger(settings, 'start-button-padding', WINDOWS_10_START_BUTTON_PADDING);
+    setBoolean(settings, 'transparency-enabled', true);
+    setInteger(settings, 'transparency-level', WINDOWS_10_TRANSPARENCY_LEVEL);
+    setBoolean(settings, 'panel-border-enabled', false);
+    setBoolean(settings, 'custom-indicator-colors-enabled', false);
+    setBoolean(settings, 'match-icon-color', false);
     setBoolean(settings, 'activities-button-visible', false);
     setBoolean(settings, 'windows-11-task-view-visible', true);
     setBoolean(settings, 'grid-alt-tab-enabled', true);

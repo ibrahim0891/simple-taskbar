@@ -675,7 +675,7 @@ function applyInitialPanelModeSettings(settings, mode) {
         settings.set_boolean('adaptive-panel-color-enabled', false);
     } else if (mode === PANEL_MODE_WINDOWS_10) {
         applyWindows10ThemeDefaults(settings);
-        settings.set_boolean('adaptive-panel-color-enabled', false);
+        settings.set_boolean('adaptive-panel-color-enabled', true);
     } else if (mode === PANEL_MODE_WINDOWS_11) {
         applyWindows11ThemeDefaults(settings);
         settings.set_boolean('adaptive-panel-color-enabled', false);

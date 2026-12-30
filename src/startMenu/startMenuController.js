@@ -362,6 +362,35 @@ export class StartMenuController {
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
         });
+        this._scrollTarget = null;
+        this._scrollView.connect('scroll-event', (_actor, event) => {
+            const direction = event.get_scroll_direction();
+            if (direction !== Clutter.ScrollDirection.UP &&
+                direction !== Clutter.ScrollDirection.DOWN) {
+                this._scrollTarget = null;
+                return Clutter.EVENT_PROPAGATE;
+            }
+
+            const adjustment = this._scrollView.vadjustment;
+            const max = Math.max(0, adjustment.upper - adjustment.page_size);
+            if (max <= 0)
+                return Clutter.EVENT_PROPAGATE;
+
+            const step = Math.max(48, adjustment.step_increment || adjustment.page_size / 6);
+            const base = this._scrollTarget ?? adjustment.value;
+            const delta = direction === Clutter.ScrollDirection.UP ? -step : step;
+            const target = Math.max(0, Math.min(max, base + delta));
+            this._scrollTarget = target;
+            adjustment.remove_transition('value');
+            adjustment.ease(target, {
+                duration: 140,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onComplete: () => {
+                    this._scrollTarget = null;
+                },
+            });
+            return Clutter.EVENT_STOP;
+        });
         this._scrollView.add_child(this._content);
         this._bodyStack = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
@@ -509,9 +538,13 @@ export class StartMenuController {
 
     _connectMenuSignals() {
         this._refreshIdleId = 0;
+        this._spotlightCache = null;
         this._installedChangedId = this._appSystem.connect(
             'installed-changed',
-            () => this._queueRefresh()
+            () => {
+                this._invalidateSpotlightCache();
+                this._queueRefresh();
+            }
         );
 
         this._menuOpenStateId = this._menu.connect(
@@ -575,7 +608,6 @@ export class StartMenuController {
         this._searchView.entry.add_style_class_name(PASSIVE_SEARCH_CLASS);
         this._showDefaultView();
         this._scrollView.vadjustment.value = 0;
-        this._updateSize();
         this._syncArrowSide();
         this._syncPositionSource();
         openPopupMenu(this._menu);
@@ -659,7 +691,7 @@ export class StartMenuController {
         this._searchView.entry.hint_text = _('Search');
         if (!this._blurMyShellOwnsTransparency()) {
             this._spotlightBlurEffect = new Shell.BlurEffect({
-                radius: 26,
+                radius: 14,
                 brightness: 1.0,
                 mode: Shell.BlurMode.BACKGROUND,
             });
@@ -942,6 +974,7 @@ export class StartMenuController {
         this._listViewBuilder.destroy();
         this._listViewBuilder = null;
         this._pinnedViewBuilder.destroy();
+        this._invalidateSpotlightCache();
         this._pinnedViewBuilder = null;
         this._categorySidebarController.destroy();
         this._categorySidebarController = null;
@@ -1311,6 +1344,25 @@ export class StartMenuController {
         this._categorySidebarController.setVisible(false);
         this._setScrollbarPolicy(false);
 
+        const {
+            width: spotlightWidth,
+            height: spotlightHeight,
+        } = this._spotlightDimensions(this._getMonitor());
+        const {
+            columns,
+            tileWidth,
+            iconSize,
+        } = this._spotlightGridMetrics(spotlightWidth, spotlightHeight);
+        const cacheKey = `${selectedCategory}:${columns}:${tileWidth}:${iconSize}`;
+        if (this._spotlightCache?.key === cacheKey) {
+            this._content.add_child(this._spotlightCache.badgeScroll);
+            this._content.add_child(this._spotlightCache.grid);
+            this._firstVisibleApp = this._spotlightCache.firstVisibleApp;
+            this._updateSize();
+            return;
+        }
+        this._invalidateSpotlightCache();
+
         const allApps = getAllApps(this._appSystem);
         const grouped = groupAppsByCategory(allApps);
         const badges = [
@@ -1360,22 +1412,20 @@ export class StartMenuController {
             x_expand: true,
         });
         badgeScroll.add_child(badgeBar);
-        this._content.add_child(badgeScroll);
-        const {
-            width: spotlightWidth,
-            height: spotlightHeight,
-        } = this._spotlightDimensions(this._getMonitor());
-        const {
-            columns,
-            tileWidth,
-            iconSize,
-        } = this._spotlightGridMetrics(spotlightWidth, spotlightHeight);
-        this._content.add_child(this._pinnedViewBuilder.createAppGrid(visibleApps, {
+        const grid = this._pinnedViewBuilder.createAppGrid(visibleApps, {
             columns,
             tileWidth,
             iconSize,
             showTitle: true,
-        }));
+        });
+        this._spotlightCache = {
+            key: cacheKey,
+            badgeScroll,
+            grid,
+            firstVisibleApp: this._firstVisibleApp,
+        };
+        this._content.add_child(badgeScroll);
+        this._content.add_child(grid);
         this._updateSize();
     }
 
@@ -1589,16 +1639,31 @@ export class StartMenuController {
         this._content.add_child(list);
     }
 
+    _invalidateSpotlightCache() {
+        if (!this._spotlightCache)
+            return;
+
+        const {badgeScroll, grid} = this._spotlightCache;
+        this._spotlightCache = null;
+        badgeScroll.get_parent()?.remove_child(badgeScroll);
+        grid.get_parent()?.remove_child(grid);
+        badgeScroll.destroy();
+        grid.destroy();
+    }
+
     _clearContent(resetTransition = true) {
         this._searchView.clearSelection();
         if (resetTransition)
             resetStartMenuContentTransition(this._content);
         this._tooltipController.hide(true);
         for (const child of this._content.get_children()) {
-            if (child === this._pinnedViewController.view)
+            if (child === this._pinnedViewController.view ||
+                child === this._spotlightCache?.badgeScroll ||
+                child === this._spotlightCache?.grid) {
                 this._content.remove_child(child);
-            else
+            } else {
                 child.destroy();
+            }
         }
     }
 
