@@ -78,6 +78,7 @@ export function applyWindows10ThemeDefaults(settings) {
     setBoolean(settings, 'custom-indicator-colors-enabled', false);
     setBoolean(settings, 'match-icon-color', false);
     setBoolean(settings, 'activities-button-visible', false);
+    setBoolean(settings, 'windows-11-weather-visible', true);
     setBoolean(settings, 'windows-11-task-view-visible', true);
     setBoolean(settings, 'grid-alt-tab-enabled', true);
     setString(settings, 'clock-style', 'windows');

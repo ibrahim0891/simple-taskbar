@@ -726,7 +726,7 @@ export function addPanelItemsPage({
     const syncWeatherWidgetSensitivity = () => {
         const win11 = settings.get_boolean('windows-11-theme-enabled');
         const win10 = settings.get_boolean('windows-10-theme-enabled');
-        weatherWidgetRow.sensitive = win11;
+        weatherWidgetRow.sensitive = win11 || win10;
         searchBarRow.sensitive = win11 || win10;
         taskViewRow.sensitive = win11;
     };

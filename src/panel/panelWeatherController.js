@@ -90,6 +90,7 @@ export class PanelWeatherController {
             this
         );
         for (const key of [
+            'windows-10-theme-enabled',
             'windows-11-theme-enabled',
             'windows-11-weather-visible',
             'panel-position',
@@ -109,13 +110,23 @@ export class PanelWeatherController {
             return;
 
         const visible = this._shouldShow();
-        const leftBox = Main.panel._leftBox;
+        const win10 = this._settings.get_boolean('windows-10-theme-enabled');
+        const targetBox = win10 ? Main.panel._rightBox : Main.panel._leftBox;
+        if (win10) {
+            this.actor.add_style_class_name('simple-taskbar-win10-weather-button');
+            this.actor.y_align = Clutter.ActorAlign.FILL;
+            this.actor.y_expand = true;
+        } else {
+            this.actor.remove_style_class_name('simple-taskbar-win10-weather-button');
+            this.actor.y_align = Clutter.ActorAlign.CENTER;
+            this.actor.y_expand = false;
+        }
         if (visible) {
-            if (this.actor.get_parent() !== leftBox) {
+            if (this.actor.get_parent() !== targetBox) {
                 this.actor.get_parent()?.remove_child(this.actor);
-                leftBox.insert_child_at_index(this.actor, 0);
-            } else if (leftBox.get_child_at_index(0) !== this.actor) {
-                leftBox.set_child_at_index(this.actor, 0);
+                targetBox.insert_child_at_index(this.actor, 0);
+            } else if (targetBox.get_child_at_index(0) !== this.actor) {
+                targetBox.set_child_at_index(this.actor, 0);
             }
             this.actor.show();
             this._updateWeather();
@@ -144,7 +155,8 @@ export class PanelWeatherController {
 
     _shouldShow() {
         return !panelIsVertical(this._settings) &&
-            this._settings.get_boolean('windows-11-theme-enabled') &&
+            (this._settings.get_boolean('windows-10-theme-enabled') ||
+                this._settings.get_boolean('windows-11-theme-enabled')) &&
             this._settings.get_boolean('windows-11-weather-visible') &&
             Boolean(this._weatherApp() || this._weatherClient?.available);
     }
