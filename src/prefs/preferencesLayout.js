@@ -116,8 +116,9 @@ export class PreferencesLayout {
             transition_type: Gtk.StackTransitionType.CROSSFADE,
         });
         this._contentTitle = new Adw.WindowTitle();
+        this._contentHeader = new Adw.HeaderBar({title_widget: this._contentTitle});
         const contentView = new Adw.ToolbarView({content: this._stack});
-        contentView.add_top_bar(new Adw.HeaderBar({title_widget: this._contentTitle}));
+        contentView.add_top_bar(this._contentHeader);
         this._contentPage = new Adw.NavigationPage({
             title: '',
             child: contentView,
@@ -149,6 +150,17 @@ export class PreferencesLayout {
 
     addHeaderButton(button) {
         this._sidebarHeader.pack_start(button);
+    }
+
+    addContentHeaderEndWidget(widget, page = null) {
+        this._contentHeader.pack_end(widget);
+        if (!page)
+            return;
+        const syncVisibility = () => {
+            widget.visible = this._visiblePage === page;
+        };
+        this._connect(this._stack, 'notify::visible-child', syncVisibility);
+        syncVisibility();
     }
 
     addSection({title, iconName, page = null}) {

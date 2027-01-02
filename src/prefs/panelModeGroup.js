@@ -190,6 +190,14 @@ export function addModesPage({
         createPainters,
     });
 
+    const wallpaperCard = addCardGroup(modesPage, {title: _('Wallpaper')});
+    addCardSwitch(wallpaperCard, settings, {
+        key: 'preserve-wallpaper',
+        title: _('Preserve Wallpaper'),
+        tooltip: _('Keep your current wallpaper instead of switching automatically with Ubuntu, macOS Dock, or Windows presets'),
+        iconName: 'preferences-desktop-wallpaper-symbolic',
+    });
+
     const overviewCard = addCardGroup(modesPage, {title: _('Overview')});
     const overviewRows = [false, true].map(dock => {
         const prefix = dock ? 'dock-' : '';
