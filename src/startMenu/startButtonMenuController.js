@@ -135,21 +135,21 @@ export class StartButtonMenuController {
         this._toggleMenu(() => this.ensureStartMenuController(), () => this.windowsModeEnabled);
     }
 
-    toggleSpotlight() {
+    toggleSpotlight(options = {}) {
         this._startMenuController?.close();
-        this._toggleMenu(() => this.ensureSpotlightController());
+        this._toggleMenu(() => this.ensureSpotlightController(), () => true, options);
     }
 
-    _toggleMenu(ensureMenu, canOpen = () => true) {
+    _toggleMenu(ensureMenu, canOpen = () => true, options = {}) {
         this._hidePreviews();
         if (!Main.overview.visible) {
-            ensureMenu().toggle();
+            ensureMenu().toggle(options);
             return;
         }
 
         this._openAfterOverview(() => {
             if (canOpen())
-                ensureMenu().open();
+                ensureMenu().open(options);
         });
         Main.overview.hide();
     }

@@ -464,7 +464,7 @@ export default class SimpleTaskbarExtension extends Extension {
     _toggleSpotlight() {
         this._closePanelMenus();
         this._closeOtherStartMenus();
-        this._core.startButtonController.toggleSpotlight();
+        this._core.startButtonController.toggleSpotlight({showAppGrid: false});
     }
 
     _toggleOverview() {

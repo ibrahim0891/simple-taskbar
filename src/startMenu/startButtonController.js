@@ -205,7 +205,7 @@ export class StartButtonController {
                 () => this._menuController.toggleApplicationsFromShortcut(),
                 toggleOverviewFromShortcut ?? (() => this.toggleOverview()),
                 () => this._openFileManager(),
-                toggleSpotlightFromShortcut ?? (() => this.toggleSpotlight()),
+                toggleSpotlightFromShortcut ?? (() => this.toggleSpotlight({showAppGrid: false})),
                 switcherKeybindings
             )
             : null;
@@ -389,8 +389,8 @@ export class StartButtonController {
         });
     }
 
-    toggleSpotlight() {
-        this._menuController.toggleSpotlight();
+    toggleSpotlight(options = {}) {
+        this._menuController.toggleSpotlight(options);
     }
 
     toggleOverview() {

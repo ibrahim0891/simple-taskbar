@@ -122,6 +122,7 @@ export class StartMenuController {
         this._getPanelHeight = params.getPanelHeight;
         this._settings = settings;
         this._spotlight = Boolean(params.spotlight);
+        this._spotlightShowAppGrid = true;
         this._spotlightAnchor = null;
         this._onOpenStateChanged = params.onOpenStateChanged;
         this._onSourceContextMenu = params.onSourceContextMenu;
@@ -590,7 +591,7 @@ export class StartMenuController {
         return this._menu.isOpen;
     }
 
-    toggle() {
+    toggle(options = {}) {
         if (this._sourcePress.consume()) {
             this.close();
             return;
@@ -599,10 +600,11 @@ export class StartMenuController {
         if (this.isOpen)
             this.close();
         else
-            this.open();
+            this.open(options);
     }
 
-    open() {
+    open(options = {}) {
+        this._spotlightShowAppGrid = options.showAppGrid ?? true;
         this._sourcePress.clear();
         this._searchView.setText('');
         this._searchView.entry.add_style_class_name(PASSIVE_SEARCH_CLASS);
@@ -1334,7 +1336,7 @@ export class StartMenuController {
         this._clearContent();
         this._searchView.setFocusVisible(true);
 
-        if (!this._settings.get_boolean('macos-dock-theme-enabled')) {
+        if (!this._settings.get_boolean('macos-dock-theme-enabled') || !this._spotlightShowAppGrid) {
             this._body.hide();
             this._updateSize();
             return;
