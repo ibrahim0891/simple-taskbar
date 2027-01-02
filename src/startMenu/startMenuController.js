@@ -85,6 +85,9 @@ const MENU_MONITOR_MARGIN = 96;
 const SPOTLIGHT_MIN_WIDTH = 680;
 const SPOTLIGHT_MAX_WIDTH = 1160;
 const SPOTLIGHT_WIDTH_RATIO = 0.56;
+const SPOTLIGHT_BAR_MIN_WIDTH = 440;
+const SPOTLIGHT_BAR_MAX_WIDTH = 560;
+const SPOTLIGHT_BAR_WIDTH_RATIO = 0.34;
 const SPOTLIGHT_MIN_HEIGHT = 480;
 const SPOTLIGHT_MAX_HEIGHT = 800;
 const SPOTLIGHT_HEIGHT_RATIO = 0.66;
@@ -1673,7 +1676,7 @@ export class StartMenuController {
         if (actor)
             animateStartMenuLaunch(actor);
         this.close();
-        app.open_new_window(-1);
+        app.activate();
     }
 
     _openFolderApps(folderId, actor) {
@@ -1702,7 +1705,7 @@ export class StartMenuController {
         } else if (result.provider.appInfo) {
             result.provider.activateResult(result.id, result.terms);
         } else if (result.app) {
-            result.app.open_new_window(-1);
+            result.app.activate();
         }
         if (result.meta.clipboardText) {
             St.Clipboard.get_default().set_text(
@@ -1863,19 +1866,25 @@ export class StartMenuController {
     }
 
     _spotlightDimensions(monitor) {
+        const standaloneBar = !this._spotlightShowAppGrid ||
+            !this._settings.get_boolean('macos-dock-theme-enabled');
+        const minWidth = standaloneBar ? SPOTLIGHT_BAR_MIN_WIDTH : SPOTLIGHT_MIN_WIDTH;
+        const maxWidth = standaloneBar ? SPOTLIGHT_BAR_MAX_WIDTH : SPOTLIGHT_MAX_WIDTH;
+        const widthRatio = standaloneBar ? SPOTLIGHT_BAR_WIDTH_RATIO : SPOTLIGHT_WIDTH_RATIO;
+
         if (!monitor) {
             return {
-                width: SPOTLIGHT_MIN_WIDTH,
+                width: minWidth,
                 height: this._body.visible ? SPOTLIGHT_MIN_HEIGHT : 0,
             };
         }
         const width = Math.min(
             monitor.width - 32,
             Math.max(
-                SPOTLIGHT_MIN_WIDTH,
+                minWidth,
                 Math.min(
-                    SPOTLIGHT_MAX_WIDTH,
-                    Math.round(monitor.width * SPOTLIGHT_WIDTH_RATIO)
+                    maxWidth,
+                    Math.round(monitor.width * widthRatio)
                 )
             )
         );
